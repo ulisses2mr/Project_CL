@@ -1,0 +1,26 @@
+# Secrets — never commit
+.env
+
+# Python
+.venv/
+.venv-install.log
+__pycache__/
+*.py[cod]
+*.egg-info/
+.ipynb_checkpoints/
+
+# Local Hugging Face cache (weights must not leave the project folder)
+.hf-cache/
+
+# Raw dataset (re-downloadable via src/prepare_data.py)
+data/raw/*.json
+
+# Experiment outputs ARE committed — they are the Checkpoint 1 evidence.
+
+# OS noise
+.DS_Store
+Thumbs.db
+
+# Keep the tracked directory stubs
+!data/raw/.gitkeep
+!data/splits/.gitkeep
