@@ -25,10 +25,14 @@ src/
   check_env.py        # GPU + model + log-prob sanity check
   prepare_data.py     # download + one-time split
   evaluate.py         # shared evaluation harness (imported by every phase)
-  phase1_baseline.py  # Phase 1
+  model_utils.py      # model loading + generate_with_logprobs (shared generator)
+  phase1_baseline.py  # Phase 1: prompts + zero-/few-shot runs
+  report_phase1.py    # Phase 1 summary for Checkpoint 1
   phase2_wikidata.py  # Phase 2
 tests/
   test_evaluate.py    # synthetic checks for the harness
+notebooks/
+  colab_phase1.ipynb  # run Phase 1 on a Colab GPU
 docs/
   literature_review.pdf
   project_proposal.pdf
@@ -76,11 +80,23 @@ the licence at [https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct](https:/
 uv run src/check_env.py              # 1. GPU + model + log-prob extraction OK
 uv run src/prepare_data.py           # 2. download dataset, write fixed splits
 uv run tests/test_evaluate.py        # 3. shared harness self-test
-uv run src/phase1_baseline.py        # 4. zero-shot + few-shot baseline
+uv run src/phase1_baseline.py --preview 5   # 4. eyeball prompts + answers
+uv run src/phase1_baseline.py        # 5. zero-shot + few-shot baseline
+uv run src/report_phase1.py          # 6. outputs/phase1/phase1_summary.md
 
 ```
 
-Use `uv run src/phase1_baseline.py --limit 5` (or the `--smoke` flag for the 1B model test path) for a quick test before committing to the full run (~412 questions).
+Use `uv run src/phase1_baseline.py --limit 5` (or the `--smoke` flag for the 1B model test path) for a quick test before committing to the full run (~412 questions). Limited/smoke runs are written to `*_limit5.json` / `*_smoke.json`, never over the official files. Interrupted runs resume from `*.partial.jsonl`.
+
+### Hardware
+
+* **CUDA:** 4-bit (bitsandbytes) when `LOAD_IN_4BIT=1`, else fp16.
+* **Apple Silicon:** MPS in fp16 (bitsandbytes is skipped on macOS); 3B needs ~7 GB of unified memory.
+* **No GPU:** use `notebooks/colab_phase1.ipynb`.
+
+### Metrics
+
+`src/evaluate.py`: *correct* = non-null prediction containing the gold answer (case-insensitive substring); *hallucination* = non-null prediction that doesn't; *abstention* = prediction `None`. GraphRAG-Bench gold answers are full sentences, so strict substring match is very conservative — every run also reports a lenient `token_recall` matcher (≥ 50% of the gold answer's content words present) as a sensitivity check.
 
 ## Fixed splits — do not regenerate
 

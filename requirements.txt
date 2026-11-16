@@ -1,7 +1,7 @@
 torch==2.3.1
 transformers==4.44.2
 accelerate==0.33.0
-bitsandbytes==0.43.3
+bitsandbytes==0.43.3; sys_platform != "darwin"  # no macOS wheels; MPS runs fp16
 langchain==0.2.14
 langchain-community==0.2.12
 langchain-huggingface==0.0.3

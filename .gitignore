@@ -24,3 +24,6 @@ Thumbs.db
 # Keep the tracked directory stubs
 !data/raw/.gitkeep
 !data/splits/.gitkeep
+
+# Interrupted-run checkpoints (resumable, deleted on completion)
+outputs/**/*.partial.jsonl

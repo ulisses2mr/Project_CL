@@ -25,6 +25,25 @@ BASIC_MODEL_ID = "meta-llama/Llama-3.2-1B-Instruct"
 
 DATA_DIR = str(ROOT / "data") + os.sep
 OUTPUT_DIR = str(ROOT / "outputs") + os.sep
+SPLITS_DIR = ROOT / "data" / "splits"
+DEV_PATH = SPLITS_DIR / "dev.json"
+CALIB_PATH = SPLITS_DIR / "calibration.json"
+TEST_PATH = SPLITS_DIR / "test.json"
+PHASE1_DIR = ROOT / "outputs" / "phase1"
+
+# Dataset field names (GraphRAG-Bench medical_questions.json). Each record looks like:
+# {"id", "source", "question", "answer", "question_type", "evidence", "evidence_relations"}
+ID_FIELD = "id"
+QUESTION_FIELD = "question"
+ANSWER_FIELD = "answer"
+TYPE_FIELD = "question_type"
+# Counts in the full medical subset (2062): Fact Retrieval 1098, Complex Reasoning 509,
+# Contextual Summarize 289, Creative Generation 166. RQ1 focuses on the first two.
+FACT_RETRIEVAL = "Fact Retrieval"
+COMPLEX_REASONING = "Complex Reasoning"
+
+# Prediction-record fields written by every phase and read by src/evaluate.py
+PREDICTION_FIELD = "prediction"  # None means the system abstained
 
 # Split proportions (of the ~2062 questions)
 CALIB_FRAC = 0.10  # ~206 questions, used only for threshold τ in Phase 4
