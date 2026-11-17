@@ -1,94 +1,82 @@
-"""Environment sanity check (Phase 0, Step 1.3).
+"""Environment sanity check (Task 0.1).
 
-Run this before anything else — it is far cheaper to debug here than at 2 AM
-before a checkpoint:
+    uv run src/check_env.py            # Llama 3.2 3B Instruct
+    uv run src/check_env.py --smoke    # Llama 3.2 1B Instruct (faster)
 
-    python src/check_env.py
+Checks: accelerator (CUDA / Apple MPS / CPU) and memory, HF token present,
+model loads, one short chat generation is coherent, and token log-probs are
+finite negative numbers (needed by the Phase 4 log-prob baseline).
 """
 
 from __future__ import annotations
 
 import argparse
+import math
+import os
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import torch
-from transformers import AutoModelForCausalLM, AutoTokenizer
+# Some ops used by generate() (e.g. torch.isin) lack MPS kernels in torch 2.3; fall back to CPU.
+os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
 
-from src.config import LOAD_IN_4BIT, MODEL_ID, BASIC_MODEL_ID
+import torch
+import transformers
+
+from src.config import BASIC_MODEL_ID, LOAD_IN_4BIT, MODEL_ID
+from src.model_utils import generate_with_logprobs, load_model, pick_device
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--model", default=MODEL_ID, help=f"default: {MODEL_ID}")
-    parser.add_argument(
-        "--smoke",
-        action="store_true",
-        help=f"check the small generator instead ({BASIC_MODEL_ID})",
-    )
+    parser.add_argument("--smoke", action="store_true", help=f"use {BASIC_MODEL_ID} instead")
     args = parser.parse_args()
     model_id = BASIC_MODEL_ID if args.smoke else args.model
 
-    print("Model   :", model_id)
-    print("Python  :", sys.version.split()[0])
-    print("torch   :", torch.__version__)
-    import transformers
-
-    print("transformers:", transformers.__version__)
-
-    has_cuda = torch.cuda.is_available()
-    print("CUDA available:", has_cuda)
-    if has_cuda:
+    print("Model        :", model_id)
+    print("Python       :", sys.version.split()[0])
+    print("torch        :", torch.__version__)
+    print("transformers :", transformers.__version__)
+    device = pick_device()
+    print("Device       :", device)
+    if device == "cuda":
         props = torch.cuda.get_device_properties(0)
-        print("GPU :", props.name)
-        print("VRAM:", round(props.total_memory / 1e9, 1), "GB")
-
-
-    kwargs = {"device_map": "auto"}
-    if has_cuda:
-        kwargs["torch_dtype"] = torch.float16
+        vram = props.total_memory / 1e9
+        print(f"GPU          : {props.name} ({vram:.1f} GB VRAM)")
+        if vram < 16 and not LOAD_IN_4BIT:
+            print("WARNING: <16 GB VRAM with LOAD_IN_4BIT=0 — fp16 3B may not fit")
+    elif device == "mps":
+        print("GPU          : Apple Silicon (MPS, fp16, unified memory; no 4-bit)")
     else:
-        print("WARNING: no GPU detected — loading in fp32 on CPU (very slow inference)")
-        kwargs["torch_dtype"] = torch.float32
+        print("WARNING: no GPU — fp32 on CPU will be very slow; consider Google Colab")
+    print("HF_TOKEN set :", bool(os.getenv("HF_TOKEN")))
 
-    if LOAD_IN_4BIT and has_cuda:
-        try:
-            import bitsandbytes  # noqa: F401
-
-            kwargs["load_in_4bit"] = True
-            print("Quantisation: 4-bit (bitsandbytes)")
-        except ImportError:
-            print("WARNING: bitsandbytes not installed — falling back to fp16")
-    elif LOAD_IN_4BIT:
-        print("Quantisation: disabled (needs a CUDA device)")
-
-    model = AutoModelForCausalLM.from_pretrained(model_id, **kwargs)
-    model.eval()
-    print("Model loaded successfully")
-    
-    tokenizer = AutoTokenizer.from_pretrained(model_id)
-
-    # The Phase 4 uncertainty estimator depends on score extraction; fail early
-    # if this combination produces unusable log-probs.
-    inputs = tokenizer("Question: What is 2+2?\nAnswer:", return_tensors="pt").to(model.device)
-    with torch.no_grad():
-        out = model.generate(
-            **inputs,
-            max_new_tokens=4,
-            do_sample=False,
-            return_dict_in_generate=True,
-            output_scores=True,
-        )
-    if not out.scores:
-        print("FAIL: output_scores=True returned no scores")
+    t0 = time.time()
+    try:
+        load_model(model_id)
+    except OSError as e:
+        print(f"FAIL: could not load {model_id}: {e}")
+        print("  -> accept the licence on the HF model page and put HF_TOKEN in .env")
         return 1
-    first = torch.nn.functional.log_softmax(out.scores[0][0], dim=-1)
-    if not torch.isfinite(first).any():
-        print("FAIL: log-probs are all -inf (see plan.md 4.5 — try load_in_8bit)")
+    print(f"Model loaded in {time.time() - t0:.1f}s")
+
+    msgs = [{"role": "user", "content": "In one sentence, what is chemotherapy?"}]
+    t0 = time.time()
+    res = generate_with_logprobs(msgs, model_id=model_id, max_new_tokens=48)
+    print(f"Generation ({time.time() - t0:.1f}s): {res['prediction']!r}")
+
+    lps = res["token_logprobs"]
+    if not res["prediction"] or not lps:
+        print("FAIL: empty generation")
         return 1
-    print("Log-prob extraction OK (finite scores)")
+    if not all(math.isfinite(x) and x <= 0 for x in lps):
+        print("FAIL: log-probs not finite/negative — with 4-bit try LOAD_IN_4BIT=0 or 8-bit")
+        return 1
+    print(f"Log-probs OK : {len(lps)} tokens, mean={res['mean_logprob']:.3f}, first={lps[:3]}")
+    print("Environment check PASSED")
     return 0
 
 
