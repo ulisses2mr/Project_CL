@@ -7,7 +7,7 @@ local LLM (Llama 3.2 3B Instruct), using the GraphRAG-Bench medical subset.
 
 | Phase | Scope | State |
 | --- | --- | --- |
-| 1 | Isolated LLM baseline (zero-shot, few-shot) + token log-probs |  |
+| 1 | Isolated LLM baseline (zero-shot, few-shot) + token log-probs | ✅ Done — see `outputs/summary_phases/phase1_summary.md` |
 | 2 | Wikidata RAG |  |
 | 3 | GraphRAG |  |
 | 4 | Abstention / uncertainty threshold τ |  |
