@@ -30,6 +30,7 @@ DEV_PATH = SPLITS_DIR / "dev.json"
 CALIB_PATH = SPLITS_DIR / "calibration.json"
 TEST_PATH = SPLITS_DIR / "test.json"
 PHASE1_DIR = ROOT / "outputs" / "phase1"
+PHASE2_DIR = ROOT / "outputs" / "phase2"
 
 # Dataset field names (GraphRAG-Bench medical_questions.json). Each record looks like:
 # {"id", "source", "question", "answer", "question_type", "evidence", "evidence_relations"}
