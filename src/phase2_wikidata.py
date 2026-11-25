@@ -40,6 +40,7 @@ from src.wikidata_client import (
 )
 
 NO_LLM = False  # set by --no-llm: heuristic entities, no model, no generation
+TRIPLE_PROMPT_CAP = 40  # Task 2.6: max triples shown in the prompt
 
 # ── Task 2.5: full retrieval pipeline ────────────────────────────────────────
 def retrieve_context(

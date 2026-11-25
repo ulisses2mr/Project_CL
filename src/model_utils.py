@@ -148,6 +148,16 @@ def generate_with_logprobs(
     prediction = tokenizer.decode(kept_ids, skip_special_tokens=True).strip()
     finite = [x for x in token_logprobs if math.isfinite(x)]
     mean_lp = sum(finite) / len(finite) if finite else float("nan")
+
+    # Release per-call GPU buffers. On MPS the caching allocator otherwise keeps
+    # growing with every distinct prompt length (observed >20 GB on a 16 GB Mac,
+    # pushing the model into swap). Does not affect outputs.
+    del out, inputs
+    if model.device.type == "mps":
+        torch.mps.empty_cache()
+    elif model.device.type == "cuda":
+        torch.cuda.empty_cache()
+
     return {
         "prediction": prediction,
         "mean_logprob": mean_lp,
