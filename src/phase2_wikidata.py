@@ -31,16 +31,19 @@ from src.config import (
     BASIC_MODEL_ID, DEV_PATH, ID_FIELD, MAX_NEW_TOKENS, MODEL_ID,
     PHASE2_DIR, QUESTION_FIELD, TEST_PATH, TYPE_FIELD,
 )
-from src.entity_extraction import ENTITY_LIMIT, ENTITY_MAX_NEW_TOKENS, extract_entities, heuristic_entities
+from src.entity_extraction import (
+    ENTITY_LIMIT, ENTITY_MAX_NEW_TOKENS, ENTITY_STOPWORDS, extract_entities, heuristic_entities,
+)
 from src.evaluate import evaluate_all, format_metrics, save_results
 from src.model_utils import Messages, generate_with_logprobs
+from src.phase1_baseline import SYSTEM_PROMPT, build_prompt_zero_shot
 from src.wikidata_client import (
     CACHE_DIR, SLEEP_S, STATS, JsonCache, default_caches, fetch_triples,
     reset_stats, search_wikidata_entity,
 )
 
 NO_LLM = False  # set by --no-llm: heuristic entities, no model, no generation
-TRIPLE_PROMPT_CAP = 40  # Task 2.6: max triples shown in the prompt
+TRIPLE_PROMPT_CAP = 15  # Task 2.6: max triples shown in the prompt (v1: 40, unranked)
 
 # ── Task 2.5: full retrieval pipeline ────────────────────────────────────────
 def retrieve_context(
@@ -78,33 +81,50 @@ def retrieve_context(
     }
 
 
-# ── Task 2.6: augmented generation prompt ────────────────────────────────────
-RAG_SYSTEM_PROMPT = (
-    "You are a medical oncology expert. Answer the user's question accurately and "
-    "concisely, in one or two sentences. State the answer directly, without "
-    "disclaimers, follow-up questions or advice to consult a doctor."
-)
+# ── Task 2.6: triple ranking + augmented generation prompt ───────────────────
+import re as _re
+
+_WORD_RE = _re.compile(r"[a-z0-9]+")
+
+
+def _content_words(text: str) -> set[str]:
+    words = (w for w in _WORD_RE.findall(text.casefold()) if w not in ENTITY_STOPWORDS and len(w) > 1)
+    return {w[:-1] if len(w) > 4 and w.endswith("s") else w for w in words}  # crude plural fold
+
+
+def rank_triples(question: str, triples: list[str], cap: int = TRIPLE_PROMPT_CAP) -> list[str]:
+    """Keep the triples whose relation/object share content words with the question.
+
+    The subject is excluded from the score (it was extracted from the question, so
+    it always matches). Triples with no overlap are generic Wikidata facts that
+    only distract the model (v1: they turned 62 correct answers into wrong ones).
+    """
+    q = _content_words(question)
+    scored = []
+    for i, t in enumerate(triples):
+        tail = t.split(" -- ", 1)[1] if " -- " in t else t
+        score = len(q & _content_words(tail))
+        if score > 0:
+            scored.append((-score, i, t))
+    return [t for _, _, t in sorted(scored)[:cap]]
 
 
 def build_rag_prompt(question: str, triples: list[str]) -> Messages:
-    """Task 2.6: grounded prompt when triples exist, explicit fallback when none do."""
+    """Task 2.6: the Phase 1 zero-shot prompt plus (optional) relevant triples.
+
+    With no relevant triples the prompt is *identical* to Phase 1 zero-shot, so
+    retrieval can only change answers when it actually found something.
+    """
     triples = [str(t).strip() for t in triples if str(t).strip()]
     if not triples:
-        user = (
-            "No relevant structured knowledge was retrieved for this question. "
-            "Answer from your own medical knowledge and state that no retrieved "
-            f"context was available.\n\nQuestion: {question}\nAnswer:"
-        )
-    else:
-        shown = "\n".join(f"- {t}" for t in triples[:TRIPLE_PROMPT_CAP])
-        user = (
-            "Use the following knowledge triples, retrieved from Wikidata, to answer "
-            "the question. If the triples do not contain enough information, answer "
-            "from your own medical knowledge and say that the retrieved context was "
-            "insufficient.\n\n"
-            f"Knowledge triples:\n{shown}\n\nQuestion: {question}\nAnswer:"
-        )
-    return [{"role": "system", "content": RAG_SYSTEM_PROMPT}, {"role": "user", "content": user}]
+        return build_prompt_zero_shot(question)
+    shown = "\n".join(f"- {t}" for t in triples[:TRIPLE_PROMPT_CAP])
+    user = (
+        "Background facts from Wikidata (they may be incomplete or irrelevant; use "
+        "them only if they help, otherwise rely on your own medical knowledge):\n"
+        f"{shown}\n\nQuestion: {question}"
+    )
+    return [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user}]
 
 
 # ── Task 2.7: run over a split ───────────────────────────────────────────────
@@ -189,9 +209,10 @@ def run_wikidata_rag(
             )
             retrieval_time = time.perf_counter() - t0
 
+            relevant = rank_triples(record[QUESTION_FIELD], context["triples"])
             t1 = time.perf_counter()
             res = generate_with_logprobs(
-                build_rag_prompt(record[QUESTION_FIELD], context["triples"]),
+                build_rag_prompt(record[QUESTION_FIELD], relevant),
                 model_id=model_id,
                 max_new_tokens=max_new_tokens,
             )
@@ -203,8 +224,9 @@ def run_wikidata_rag(
                 "num_tokens": res["num_tokens"],
                 "retrieved_entities": context["matched"],
                 "unmatched_entities": context["unmatched"],
-                "num_triples": len(context["triples"]),
-                "retrieval_failed": not context["triples"],
+                "num_triples": len(relevant),
+                "num_triples_retrieved": len(context["triples"]),
+                "retrieval_failed": not relevant,
                 "retrieval_time_s": round(retrieval_time, 3),
                 "inference_time_s": round(time.perf_counter() - t1, 3),
                 "setup": "wikidata_rag",
@@ -308,11 +330,13 @@ def preview(
         print(f"  matched   : {[(m['name'], m['qid'], m['num_triples']) for m in context['matched']]}")
         print(f"  unmatched : {context['unmatched']}")
         print(f"  triples   : {len(context['triples'])}")
-        for triple in context["triples"][:5]:
+        relevant = rank_triples(record[QUESTION_FIELD], context["triples"])
+        print(f"  relevant  : {len(relevant)}")
+        for triple in relevant[:5]:
             print(f"    - {triple}")
-        prompt = build_rag_prompt(record[QUESTION_FIELD], context["triples"])
-        print(f"  prompt    : {'fallback (0 triples)' if not context['triples'] else 'grounded'}")
-        print(f"  --- user message ---\n{prompt[1]['content']}\n")
+        prompt = build_rag_prompt(record[QUESTION_FIELD], relevant)
+        print(f"  prompt    : {'zero-shot (no relevant triples)' if not relevant else 'grounded'}")
+        print(f"  --- user message ---\n{prompt[-1]['content']}\n")
         if NO_LLM:
             continue
         res = generate_with_logprobs(prompt, model_id=model_id, max_new_tokens=max_new_tokens)

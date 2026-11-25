@@ -51,9 +51,11 @@ def build_entity_extraction_prompt(question: str) -> "Messages":
                 "Extract the medical entities from the question below. Entity types to "
                 "look for: drugs, diseases, genes, treatments, biomarkers. Use the exact "
                 "names as they appear in the question — do not add entities that are not "
-                "mentioned, and do not split drug combinations (keep \"FOLFOX\" as one "
-                "entity). Return at most 5 entities.\n"
-                'Reply with ONLY a JSON array, e.g. ["pembrolizumab", "EGFR"].\n\n'
+                "mentioned, and do not split drug combinations or multi-word names. "
+                "Return at most 5 entities.\n"
+                # No concrete entity names here: the 3B model copied them into its
+                # answers (v1 linked "FOLFOX" to 83/411 unrelated test questions).
+                "Reply with ONLY a JSON array of strings.\n\n"
                 f"Question: {question}\nEntities:"
             ),
         },
@@ -128,6 +130,25 @@ def parse_entity_list(raw: str) -> list[str]:
     return out
 
 
+def _content_tokens(text: str) -> list[str]:
+    return [t for t in re.findall(r"[a-z0-9]+", text.casefold()) if t not in ENTITY_STOPWORDS]
+
+
+def ground_entities(entities: list[str], question: str) -> list[str]:
+    """Keep only entities actually mentioned in the question.
+
+    An entity is kept when every content token of it occurs in the question, so
+    hallucinated or prompt-copied names never reach Wikidata.
+    """
+    q_tokens = set(re.findall(r"[a-z0-9]+", question.casefold()))
+    kept = []
+    for e in entities:
+        toks = _content_tokens(e) or re.findall(r"[a-z0-9]+", e.casefold())
+        if toks and all(t in q_tokens for t in toks):
+            kept.append(e)
+    return kept
+
+
 def extract_entities(
     question: str, *, model_id: str = MODEL_ID, max_new_tokens: int = ENTITY_MAX_NEW_TOKENS
 ) -> list[str]:
@@ -137,7 +158,7 @@ def extract_entities(
     res = generate_with_logprobs(
         build_entity_extraction_prompt(question), model_id=model_id, max_new_tokens=max_new_tokens
     )
-    entities = parse_entity_list(res["prediction"])
+    entities = ground_entities(parse_entity_list(res["prediction"]), question)
     if not entities:
         print(f"WARNING: no entities parsed from {res['prediction']!r}", file=sys.stderr)
     return entities

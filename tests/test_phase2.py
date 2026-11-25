@@ -65,12 +65,20 @@ def test_parse_empty_and_garbage():
 
 
 def test_extract_entities_uses_generator_and_cleans_output():
-    with mock.patch.object(
-        p2, "generate_with_logprobs", return_value={"prediction": '```json\n["EGFR", "gefitinib"]\n```'}
+    with mock.patch(
+        "src.model_utils.generate_with_logprobs", return_value={"prediction": '```json\n["EGFR", "gefitinib"]\n```'}
     ) as gen:
-        assert p2.extract_entities("Which EGFR inhibitors treat NSCLC?") == ["EGFR", "gefitinib"]
+        assert p2.extract_entities("Is gefitinib an EGFR inhibitor?") == ["EGFR", "gefitinib"]
     prompt = gen.call_args.args[0]
     assert prompt[0]["role"] == "system" and "JSON array" in prompt[1]["content"]
+
+
+def test_extract_entities_drops_entities_not_in_question():
+    # v1 bug: the model copied example names ("FOLFOX") into unrelated questions.
+    with mock.patch(
+        "src.model_utils.generate_with_logprobs", return_value={"prediction": '["FOLFOX", "thyroid cancer"]'}
+    ):
+        assert p2.extract_entities("Which therapies treat metastatic thyroid cancer?") == ["thyroid cancer"]
 
 
 # ── Task 2.3: Wikidata search ────────────────────────────────────────────────
@@ -228,20 +236,30 @@ def test_rag_prompt_with_triples():
     msgs = p2.build_rag_prompt("What treats melanoma?", triples)
     assert len(msgs) == 2 and msgs[0]["role"] == "system"
     user = msgs[1]["content"]
-    assert "Knowledge triples:" in user and "melanoma" in user
-    assert sum(1 for line in user.splitlines() if line.startswith("- ")) == p2.TRIPLE_PROMPT_CAP == 40
+    assert "Background facts from Wikidata" in user and "melanoma" in user
+    assert sum(1 for line in user.splitlines() if line.startswith("- ")) == p2.TRIPLE_PROMPT_CAP == 15
     assert "drug59" not in user  # beyond the cap
 
 
-def test_rag_prompt_without_triples_uses_fallback():
-    user = p2.build_rag_prompt("What treats melanoma?", [])[1]["content"]
-    assert "No relevant structured knowledge was retrieved" in user
-    assert "own medical knowledge" in user
-    assert "Knowledge triples:" not in user
+def test_rag_prompt_without_triples_is_phase1_zero_shot():
+    q = "What treats melanoma?"
+    assert p2.build_rag_prompt(q, []) == p2.build_prompt_zero_shot(q)
 
 
 def test_rag_prompt_ignores_blank_triples():
-    assert "No relevant structured knowledge" in p2.build_rag_prompt("q", ["", "  "])[1]["content"]
+    assert p2.build_rag_prompt("q", ["", "  "]) == p2.build_prompt_zero_shot("q")
+
+
+def test_rank_triples_keeps_only_question_relevant_ones():
+    triples = [
+        "AML -- instance of --> class of disease",
+        "AML -- genetic association --> FLT3",
+        "AML -- risk factor --> smoking",
+        "AML -- risk factor --> benzene -- risk factor --> leukemia",
+    ]
+    ranked = p2.rank_triples("What are risk factors for developing AML?", triples)
+    assert set(ranked) == {triples[2], triples[3]}
+    assert all("instance of" not in t and "FLT3" not in t for t in ranked)
 
 
 # ── Task 2.7/2.8: record shape and diagnostics ──────────────────────────────
