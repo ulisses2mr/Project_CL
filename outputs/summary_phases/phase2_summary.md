@@ -70,6 +70,5 @@ With triples, 15 correct P1 answers became wrong and 6 wrong ones became correct
 2. **Better Wikidata retrieval does not help further** (v3 61.8% ≈ v2 61.6%), and **no version beats the baseline** (64.0%). The clinical triples are correct but generic (e.g. common AML drugs), while the gold answers carry corpus-specific detail.
 3. **The bottleneck is the knowledge source, not the pipeline**: Wikidata contains the answer for ~0.5% of P1's errors. A 3B model already knows what Wikidata knows.
 4. **The FR/CR gap is unchanged** (~24 pp in v3), so general-purpose KG retrieval does not address RQ1. This motivates Phase 3: GraphRAG over a graph built from the oncology corpus.
-5. **Same with Llama 3.2 1B:** on the full test set, Phase 1 1B 60.6% vs Phase 2 v3 1B 59.1%. A +3.4 pp gain seen on 60 dev questions did not hold. See `now-summary.md`.
 
-Full results (v3): `outputs/phase2/wikidata_rag_results.json` (3B) and `outputs/model_1b/phase2/wikidata_rag_results_smoke.json` (1B). v1/v2 numbers above are kept for history; their result files were removed.
+Full results (v3): `outputs/phase2/wikidata_rag_results.json`. v1/v2 numbers above are kept for history; their result files were removed.
