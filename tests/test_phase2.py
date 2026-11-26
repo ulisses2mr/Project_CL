@@ -221,7 +221,8 @@ def test_retrieve_context_chains_search_and_fetch():
 
     with mock.patch.object(p2, "extract_entities", return_value=["pembrolizumab", "unknown thing"]), \
          mock.patch.object(p2, "search_wikidata_entity", side_effect=fake_search), \
-         mock.patch.object(p2, "fetch_triples", side_effect=fake_fetch):
+         mock.patch.object(p2, "fetch_triples", side_effect=fake_fetch), \
+         mock.patch.object(p2, "fetch_medical_triples", return_value=[]):
         ctx = p2.retrieve_context("question", sleep_s=0)
 
     assert ctx["entities"] == ["pembrolizumab", "unknown thing"]
@@ -260,6 +261,22 @@ def test_rank_triples_keeps_only_question_relevant_ones():
     ranked = p2.rank_triples("What are risk factors for developing AML?", triples)
     assert set(ranked) == {triples[2], triples[3]}
     assert all("instance of" not in t and "FLT3" not in t for t in ranked)
+
+
+def test_rank_triples_boosts_relations_the_question_asks_about():
+    triples = [
+        "AML -- health specialty --> oncology",
+        "AML -- drug or therapy used for treatment --> venetoclax",
+        "AML -- symptoms and signs --> fatigue",
+    ]
+    assert p2.rank_triples("Which drugs treat AML?", triples) == [triples[1]]
+
+
+def test_ground_entities_keeps_acronym_expansions():
+    from src.entity_extraction import ground_entities
+    q = "What is the treatment for high-risk CSCC?"
+    assert ground_entities(["cutaneous squamous cell carcinoma", "FOLFOX"], q) == [
+        "cutaneous squamous cell carcinoma"]
 
 
 # ── Task 2.7/2.8: record shape and diagnostics ──────────────────────────────

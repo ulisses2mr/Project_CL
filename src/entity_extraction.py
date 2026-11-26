@@ -52,7 +52,8 @@ def build_entity_extraction_prompt(question: str) -> "Messages":
                 "look for: drugs, diseases, genes, treatments, biomarkers. Use the exact "
                 "names as they appear in the question — do not add entities that are not "
                 "mentioned, and do not split drug combinations or multi-word names. "
-                "Return at most 5 entities.\n"
+                "If an entity is an abbreviation, write its full name instead, as meant "
+                "in this question. Return at most 5 entities.\n"
                 # No concrete entity names here: the 3B model copied them into its
                 # answers (v1 linked "FOLFOX" to 83/411 unrelated test questions).
                 "Reply with ONLY a JSON array of strings.\n\n"
@@ -141,12 +142,20 @@ def ground_entities(entities: list[str], question: str) -> list[str]:
     hallucinated or prompt-copied names never reach Wikidata.
     """
     q_tokens = set(re.findall(r"[a-z0-9]+", question.casefold()))
+    acronyms = {a.casefold() for a in re.findall(r"\b[A-Z][A-Za-z0-9]*[A-Z][A-Za-z0-9]*\b", question)}
     kept = []
     for e in entities:
         toks = _content_tokens(e) or re.findall(r"[a-z0-9]+", e.casefold())
         if toks and all(t in q_tokens for t in toks):
             kept.append(e)
+        elif _initials(e) in acronyms:  # expansion of an acronym in the question
+            kept.append(e)
     return kept
+
+
+def _initials(name: str) -> str:
+    """'cutaneous squamous cell carcinoma' -> 'cscc' (hyphens split words)."""
+    return "".join(w[0] for w in re.findall(r"[a-z0-9]+", name.casefold()))
 
 
 def extract_entities(

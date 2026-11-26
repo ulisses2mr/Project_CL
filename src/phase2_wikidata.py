@@ -38,12 +38,22 @@ from src.evaluate import evaluate_all, format_metrics, save_results
 from src.model_utils import Messages, generate_with_logprobs
 from src.phase1_baseline import SYSTEM_PROMPT, build_prompt_zero_shot
 from src.wikidata_client import (
-    CACHE_DIR, SLEEP_S, STATS, JsonCache, default_caches, fetch_triples,
-    reset_stats, search_wikidata_entity,
+    CACHE_DIR, MEDICAL_PROPS, MEDICAL_REVERSE, SLEEP_S, STATS, JsonCache, default_caches,
+    fetch_medical_triples, fetch_triples, reset_stats, search_wikidata_entity,
 )
 
 NO_LLM = False  # set by --no-llm: heuristic entities, no model, no generation
 TRIPLE_PROMPT_CAP = 15  # Task 2.6: max triples shown in the prompt (v1: 40, unranked)
+
+_MEDICAL_CACHE: JsonCache | None = None
+
+
+def _medical_cache() -> JsonCache:
+    global _MEDICAL_CACHE
+    if _MEDICAL_CACHE is None:
+        _MEDICAL_CACHE = JsonCache(CACHE_DIR / "medical_triples.json")
+    return _MEDICAL_CACHE
+
 
 # ── Task 2.5: full retrieval pipeline ────────────────────────────────────────
 def retrieve_context(
@@ -71,6 +81,7 @@ def retrieve_context(
             unmatched.append(name)
             continue
         found = fetch_triples(qid, label=name, sleep_s=sleep_s, cache=triple_cache)
+        found = fetch_medical_triples(qid, label=name, sleep_s=sleep_s, cache=_medical_cache()) + found
         matched.append({"name": name, "qid": qid, "num_triples": len(found)})
         triples.extend(found)
     return {
@@ -92,19 +103,52 @@ def _content_words(text: str) -> set[str]:
     return {w[:-1] if len(w) > 4 and w.endswith("s") else w for w in words}  # crude plural fold
 
 
-def rank_triples(question: str, triples: list[str], cap: int = TRIPLE_PROMPT_CAP) -> list[str]:
-    """Keep the triples whose relation/object share content words with the question.
+# Question words that signal which clinical relation is being asked about.
+INTENT_WORDS = {
+    "drug or therapy used for treatment": {"treat", "treated", "treating", "treatment", "therapy",
+        "therapies", "drug", "drugs", "medication", "chemotherapy", "targeted", "agent",
+        "agents", "inhibitor", "inhibitors", "regimen", "manage", "management", "first-line"},
+    "medical condition treated": {"treat", "treated", "indicated", "indication", "used", "approved"},
+    "risk factor": {"risk", "factor", "factors", "predispose", "predisposition", "cause", "causes"},
+    "is a risk factor for": {"risk", "factor", "factors", "lead", "increase"},
+    "symptoms and signs": {"symptom", "symptoms", "sign", "signs", "present", "presentation", "manifest"},
+    "possible medical findings": {"finding", "findings", "symptom", "symptoms", "sign", "signs"},
+    "genetic association": {"gene", "genes", "genetic", "mutation", "mutations", "hereditary",
+        "inherited", "syndrome", "germline", "variant", "variants"},
+    "has cause": {"cause", "causes", "caused", "etiology", "why"},
+    "causes": {"cause", "causes", "lead", "leads"},
+    "side effect": {"side", "adverse", "toxicity", "toxicities", "effect", "effects"},
+    "medical examinations": {"diagnose", "diagnosed", "diagnosis", "test", "tests", "screening",
+        "imaging", "biopsy", "exam", "examination", "detect", "workup"},
+    "may prevent": {"prevent", "prevention", "reduce", "prophylaxis"},
+    "significant drug interaction": {"interaction", "interactions", "interact", "combined"},
+}
+MIN_TRIPLE_SCORE = 2  # tuned on dev only
 
-    The subject is excluded from the score (it was extracted from the question, so
-    it always matches). Triples with no overlap are generic Wikidata facts that
-    only distract the model (v1: they turned 62 correct answers into wrong ones).
+
+def rank_triples(
+    question: str, triples: list[str], cap: int = TRIPLE_PROMPT_CAP, min_score: int | None = None,
+) -> list[str]:
+    """Keep the triples relevant to the question, best first.
+
+    score = shared content words between question and relation/object (subject
+    excluded: it always matches) + 2 when the relation is a clinical one the
+    question asks about (e.g. "treatment" question x "drug or therapy used for
+    treatment" triple). Generic facts score low and are dropped; v1's unfiltered
+    triples turned 62 correct answers into wrong ones.
     """
+    min_score = MIN_TRIPLE_SCORE if min_score is None else min_score
     q = _content_words(question)
+    q_raw = set(_WORD_RE.findall(question.casefold()))
     scored = []
     for i, t in enumerate(triples):
-        tail = t.split(" -- ", 1)[1] if " -- " in t else t
+        parts = t.split(" -- ")
+        tail = t.split(" -- ", 1)[1] if len(parts) > 1 else t
         score = len(q & _content_words(tail))
-        if score > 0:
+        relation = parts[1].split(" --> ")[0] if len(parts) > 1 else ""  # "S -- rel --> O"
+        if q_raw & INTENT_WORDS.get(relation, set()):
+            score += 2
+        if score >= min_score:
             scored.append((-score, i, t))
     return [t for _, _, t in sorted(scored)[:cap]]
 

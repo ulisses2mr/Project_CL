@@ -278,3 +278,84 @@ def fetch_triples(
     if cache is not None and one_hop_ok:
         cache.put(qid, {"triples": unique})
     return unique
+
+# ── v3: targeted medical properties (both directions) ─────────────────────────
+# The generic 1-hop query is capped at 30 rows and is dominated by non-clinical
+# properties (labels, classifications, identifiers). This query asks only for the
+# clinical relations the benchmark questions are about.
+MEDICAL_PROPS = {
+    "P2176": "drug or therapy used for treatment",
+    "P2175": "medical condition treated",
+    "P5642": "risk factor",
+    "P780": "symptoms and signs",
+    "P2293": "genetic association",
+    "P828": "has cause",
+    "P1542": "has effect",
+    "P1909": "side effect",
+    "P923": "medical examinations",
+    "P4954": "may prevent",
+    "P5131": "possible medical findings",
+    "P1995": "health specialty",
+    "P769": "significant drug interaction",
+    "P3781": "has active ingredient",
+}
+# Reverse edges: "?x P2175 disease" means "disease is treated by ?x", etc.
+MEDICAL_REVERSE = {
+    "P2175": "drug or therapy used for treatment",
+    "P2176": "medical condition treated",
+    "P5642": "is a risk factor for",
+    "P828": "causes",
+    "P2293": "genetic association",
+}
+MEDICAL_CAP = 60
+
+MEDICAL_QUERY = """
+SELECT DISTINCT ?dir ?p ?obj WHERE {
+  {
+    VALUES ?p { __FWD__ }
+    wd:__QID__ ?wdt ?value .
+    ?pe wikibase:directClaim ?wdt . BIND(STRAFTER(STR(?pe), "entity/") AS ?p)
+    FILTER(?p IN (__FWD_STR__))
+    ?value rdfs:label ?obj . FILTER(LANG(?obj) = "en")
+    BIND("f" AS ?dir)
+  } UNION {
+    ?value ?wdt wd:__QID__ .
+    ?pe wikibase:directClaim ?wdt . BIND(STRAFTER(STR(?pe), "entity/") AS ?p)
+    FILTER(?p IN (__REV_STR__))
+    ?value rdfs:label ?obj . FILTER(LANG(?obj) = "en")
+    BIND("r" AS ?dir)
+  }
+}
+LIMIT __CAP__
+"""
+
+
+def fetch_medical_triples(
+    qid: str, *, label: str | None = None, sleep_s: float = SLEEP_S,
+    cache: JsonCache | None = None,
+) -> list[str]:
+    """Clinical-relation triples for a QID (forward and reverse); [] on failure."""
+    if not _QID_RE.match(str(qid)):
+        raise ValueError(f"not a Wikidata QID: {qid!r}")
+    if cache is not None:
+        cached = cache.get(qid)
+        if cached is not None:
+            return list(cached.get("triples", []))
+    q = (MEDICAL_QUERY.replace("__QID__", qid)
+         .replace("VALUES ?p { __FWD__ }\n", "")
+         .replace("__FWD_STR__", ", ".join(f'"{p}"' for p in MEDICAL_PROPS))
+         .replace("__REV_STR__", ", ".join(f'"{p}"' for p in MEDICAL_REVERSE))
+         .replace("__CAP__", str(MEDICAL_CAP)))
+    errors_before = STATS["sparql_errors"]
+    subject = label or qid
+    triples = []
+    for row in _sparql_rows(q, timeout=ONE_HOP_TIMEOUT_S):
+        p, obj, d = _binding(row, "p"), _binding(row, "obj"), _binding(row, "dir")
+        name = (MEDICAL_PROPS if d == "f" else MEDICAL_REVERSE).get(p or "")
+        if name and obj:
+            triples.append(f"{subject} -- {name} --> {obj}")
+    time.sleep(sleep_s)
+    unique = list(dict.fromkeys(triples))
+    if cache is not None and STATS["sparql_errors"] == errors_before:
+        cache.put(qid, {"triples": unique})
+    return unique
