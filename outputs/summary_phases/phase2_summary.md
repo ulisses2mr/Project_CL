@@ -2,11 +2,11 @@
 
 **Setup:** Llama 3.2 3B Instruct · greedy decoding · same 411 questions from `test.json` · Mac (MPS, fp16)
 
-| Version | File | Changes |
-|---|---|---|
-| v1 | `wikidata_rag_results_v1.json` | Original pipeline: up to 40 unranked triples |
-| v2 | `wikidata_rag_results_v2.json` | Entity grounding, relevance-ranked triples (top 15), Phase 1 prompt fallback |
-| **v3 (final)** | `wikidata_rag_results.json` | v2 + clinical Wikidata relations, intent-aware ranking, acronym expansion |
+| Version | Changes |
+|---|---|
+| v1 | Original pipeline: up to 40 unranked triples |
+| v2 | Entity grounding, relevance-ranked triples (top 15), Phase 1 prompt fallback |
+| **v3 (final, only version kept in the repo)** | v2 + clinical Wikidata relations, intent-aware ranking, acronym expansion |
 
 All v2/v3 choices were made on 60 `dev.json` questions. v3 was fixed as the final version **before** its test run.
 
@@ -70,6 +70,6 @@ With triples, 15 correct P1 answers became wrong and 6 wrong ones became correct
 2. **Better Wikidata retrieval does not help further** (v3 61.8% ≈ v2 61.6%), and **no version beats the baseline** (64.0%). The clinical triples are correct but generic (e.g. common AML drugs), while the gold answers carry corpus-specific detail.
 3. **The bottleneck is the knowledge source, not the pipeline**: Wikidata contains the answer for ~0.5% of P1's errors. A 3B model already knows what Wikidata knows.
 4. **The FR/CR gap is unchanged** (~24 pp in v3), so general-purpose KG retrieval does not address RQ1. This motivates Phase 3: GraphRAG over a graph built from the oncology corpus.
-5. **Side result (dev only, 60 questions):** with Llama 3.2 **1B**, Wikidata RAG (v2) beat the 1B baseline (56.7% vs 53.3%), suggesting that external KGs help smaller models that know less.
+5. **Same with Llama 3.2 1B:** on the full test set, Phase 1 1B 60.6% vs Phase 2 v3 1B 59.1%. A +3.4 pp gain seen on 60 dev questions did not hold. See `now-summary.md`.
 
-Full results: `outputs/phase2/wikidata_rag_results.json` (v3), `_v2.json`, `_v1.json`.
+Full results (v3): `outputs/phase2/wikidata_rag_results.json` (3B) and `outputs/model_1b/phase2/wikidata_rag_results_smoke.json` (1B). v1/v2 numbers above are kept for history; their result files were removed.
