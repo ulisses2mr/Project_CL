@@ -43,7 +43,7 @@ from src.wikidata_client import (
 )
 
 NO_LLM = False  # set by --no-llm: heuristic entities, no model, no generation
-TRIPLE_PROMPT_CAP = 15  # Task 2.6: max triples shown in the prompt (v1: 40, unranked)
+TRIPLE_PROMPT_CAP = 15  # Task 2.6: max triples shown in the prompt
 
 _MEDICAL_CACHE: JsonCache | None = None
 
@@ -134,8 +134,8 @@ def rank_triples(
     score = shared content words between question and relation/object (subject
     excluded: it always matches) + 2 when the relation is a clinical one the
     question asks about (e.g. "treatment" question x "drug or therapy used for
-    treatment" triple). Generic facts score low and are dropped; v1's unfiltered
-    triples turned 62 correct answers into wrong ones.
+    treatment" triple). Generic facts score low and are dropped: unfiltered
+    triples turned many correct answers into wrong ones.
     """
     min_score = MIN_TRIPLE_SCORE if min_score is None else min_score
     q = _content_words(question)

@@ -55,7 +55,7 @@ def build_entity_extraction_prompt(question: str) -> "Messages":
                 "If an entity is an abbreviation, write its full name instead, as meant "
                 "in this question. Return at most 5 entities.\n"
                 # No concrete entity names here: the 3B model copied them into its
-                # answers (v1 linked "FOLFOX" to 83/411 unrelated test questions).
+                # answers (e.g. an example name like "FOLFOX" leaking into unrelated questions).
                 "Reply with ONLY a JSON array of strings.\n\n"
                 f"Question: {question}\nEntities:"
             ),

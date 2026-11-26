@@ -279,7 +279,7 @@ def fetch_triples(
         cache.put(qid, {"triples": unique})
     return unique
 
-# ── v3: targeted medical properties (both directions) ─────────────────────────
+# ── Targeted medical properties (both directions) ─────────────────────────
 # The generic 1-hop query is capped at 30 rows and is dominated by non-clinical
 # properties (labels, classifications, identifiers). This query asks only for the
 # clinical relations the benchmark questions are about.

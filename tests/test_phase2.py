@@ -74,7 +74,7 @@ def test_extract_entities_uses_generator_and_cleans_output():
 
 
 def test_extract_entities_drops_entities_not_in_question():
-    # v1 bug: the model copied example names ("FOLFOX") into unrelated questions.
+    # Regression: the model used to copy example names ("FOLFOX") into unrelated questions.
     with mock.patch(
         "src.model_utils.generate_with_logprobs", return_value={"prediction": '["FOLFOX", "thyroid cancer"]'}
     ):

@@ -1,8 +1,8 @@
-# Current status: Phase 1 vs Phase 2 (v3)
+# Current status: Phase 1 vs Phase 2
 
 Llama 3.2 3B Instruct · same 411 test questions · greedy decoding · Mac (MPS). Metric: token recall (an answer counts as correct if it contains ≥ 50% of the gold answer's content words).
 
-| Subset | Phase 1 zero-shot | Phase 1 few-shot | Phase 2 v3 (Wikidata RAG) | Difference (P2 v3 − P1 zero-shot) |
+| Subset | Phase 1 zero-shot | Phase 1 few-shot | Phase 2 (Wikidata RAG) | Difference (P2 − P1 zero-shot) |
 |---|---|---|---|---|
 | **Overall** (411) | **64.0%** | 55.7% | 61.8% | −2.2 |
 | Fact Retrieval (222) | **81.1%** | 73.0% | 78.4% | −2.7 |
