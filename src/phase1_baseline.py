@@ -84,7 +84,10 @@ def index_dev_by_type(dev: list[dict]) -> dict[str, list[dict]]:
 
 
 def sample_few_shot_examples(
-    target: dict, dev_by_type: dict[str, list[dict]], k: int = FEW_SHOT_K, seed: int = RANDOM_SEED
+    target: dict,
+    dev_by_type: dict[str, list[dict]],
+    k: int = FEW_SHOT_K,
+    seed: int = RANDOM_SEED,
 ) -> list[dict]:
     """Sample k dev examples with the same question type as `target`.
 
@@ -92,14 +95,22 @@ def sample_few_shot_examples(
     each question always gets the same shots across runs (and across machines —
     string seeds don't depend on PYTHONHASHSEED). Only ever called with dev data.
     """
-    pool = [r for r in dev_by_type.get(target[TYPE_FIELD], []) if r[QUESTION_FIELD] != target[QUESTION_FIELD]]
+    pool = [
+        r
+        for r in dev_by_type.get(target[TYPE_FIELD], [])
+        if r[QUESTION_FIELD] != target[QUESTION_FIELD]
+    ]
     if len(pool) < k:
-        raise ValueError(f"only {len(pool)} dev examples of type {target[TYPE_FIELD]!r}, need {k}")
+        raise ValueError(
+            f"only {len(pool)} dev examples of type {target[TYPE_FIELD]!r}, need {k}"
+        )
     rng = random.Random(f"{seed}:{target[ID_FIELD]}")
     return rng.sample(pool, k)
 
 
-def build_prompt(setup: str, record: dict, dev_by_type: dict | None) -> tuple[Messages, list[dict]]:
+def build_prompt(
+    setup: str, record: dict, dev_by_type: dict | None
+) -> tuple[Messages, list[dict]]:
     if setup == "zero_shot":
         return build_prompt_zero_shot(record[QUESTION_FIELD]), []
     shots = sample_few_shot_examples(record, dev_by_type)
@@ -134,7 +145,11 @@ def run_setup(
     if todo:
         # Untimed warm-up: the first CUDA/MPS call pays one-off kernel/compile costs
         # (~140 s on a Colab T4) that would otherwise skew inference_time_s.
-        generate_with_logprobs(build_prompt(setup, todo[0], dev_by_type)[0], model_id=model_id, max_new_tokens=4)
+        generate_with_logprobs(
+            build_prompt(setup, todo[0], dev_by_type)[0],
+            model_id=model_id,
+            max_new_tokens=4,
+        )
 
     with open(partial, "a", encoding="utf-8") as fout:
         for rec in tqdm(test, desc=setup):
@@ -142,7 +157,9 @@ def run_setup(
                 continue
             msgs, shots = build_prompt(setup, rec, dev_by_type)
             t0 = time.perf_counter()
-            res = generate_with_logprobs(msgs, model_id=model_id, max_new_tokens=max_new_tokens)
+            res = generate_with_logprobs(
+                msgs, model_id=model_id, max_new_tokens=max_new_tokens
+            )
             out = {
                 **rec,
                 "prediction": res["prediction"],
@@ -168,13 +185,17 @@ def run_setup(
 
     assert len(records) == len(test), "record count mismatch"
     print(f"\n[{setup}] saved {len(records)} records -> {out_path}")
-    print(f"[{setup}] mean inference time: {metrics['mean_inference_time_s']:.2f}s/question")
+    print(
+        f"[{setup}] mean inference time: {metrics['mean_inference_time_s']:.2f}s/question"
+    )
     for key in ("substring", "token_recall"):
         print(format_metrics(metrics[key]), "\n")
     return records
 
 
-def preview(n: int, test: list[dict], dev_by_type: dict, model_id: str, max_new_tokens: int) -> None:
+def preview(
+    n: int, test: list[dict], dev_by_type: dict, model_id: str, max_new_tokens: int
+) -> None:
     """Tasks 1.2 / 1.3: print prompts and outputs for n test questions (nothing is saved)."""
     from src.model_utils import apply_chat_template, load_model
 
@@ -194,18 +215,31 @@ def preview(n: int, test: list[dict], dev_by_type: dict, model_id: str, max_new_
                 print(f"  shots types: {[s[TYPE_FIELD] for s in shots]}")
                 print("  --- rendered few-shot prompt ---")
                 print(apply_chat_template(tokenizer, msgs))
-            res = generate_with_logprobs(msgs, model_id=model_id, max_new_tokens=max_new_tokens)
-            print(f"  {setup:<9}: {res['prediction']!r}  (mean lp {res['mean_logprob']:.3f})")
+            res = generate_with_logprobs(
+                msgs, model_id=model_id, max_new_tokens=max_new_tokens
+            )
+            print(
+                f"  {setup:<9}: {res['prediction']!r}  (mean lp {res['mean_logprob']:.3f})"
+            )
 
 
 def main() -> int:
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     p.add_argument("--setup", choices=(*SETUPS, "both"), default="both")
-    p.add_argument("--limit", type=int, default=None, help="only the first N test questions")
+    p.add_argument(
+        "--limit", type=int, default=None, help="only the first N test questions"
+    )
     p.add_argument("--smoke", action="store_true", help=f"use {BASIC_MODEL_ID}")
     p.add_argument("--model", default=MODEL_ID)
     p.add_argument("--max-new-tokens", type=int, default=MAX_NEW_TOKENS)
-    p.add_argument("--preview", type=int, metavar="N", help="print prompts + outputs for N questions and exit")
+    p.add_argument(
+        "--preview",
+        type=int,
+        metavar="N",
+        help="print prompts + outputs for N questions and exit",
+    )
     p.add_argument("--out-dir", type=Path, default=PHASE1_DIR)
     args = p.parse_args()
 
@@ -220,7 +254,9 @@ def main() -> int:
     if args.limit:
         test = test[: args.limit]
     # Never overwrite the official full-run files with a partial/smoke run
-    suffix = ("_smoke" if args.smoke else "") + (f"_limit{args.limit}" if args.limit else "")
+    suffix = ("_smoke" if args.smoke else "") + (
+        f"_limit{args.limit}" if args.limit else ""
+    )
     setups = SETUPS if args.setup == "both" else (args.setup,)
     for setup in setups:
         out_path = args.out_dir / f"{setup}_results{suffix}.json"

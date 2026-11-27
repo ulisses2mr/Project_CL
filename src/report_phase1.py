@@ -43,7 +43,10 @@ def deltas(metrics_by_setup: dict, matcher: str) -> str:
     if set(SETUPS) - set(metrics_by_setup):
         return "_Need both setups for a comparison._"
     z, f = metrics_by_setup["zero_shot"][matcher], metrics_by_setup["few_shot"][matcher]
-    lines = ["| Subset | Δ Accuracy (few − zero) | Δ Hallucination (few − zero) |", "| --- | ---: | ---: |"]
+    lines = [
+        "| Subset | Δ Accuracy (few − zero) | Δ Hallucination (few − zero) |",
+        "| --- | ---: | ---: |",
+    ]
     subsets = [("Overall", z["overall"], f["overall"])] + [
         (t, z["by_type"][t], f["by_type"][t]) for t in z["by_type"] if t in f["by_type"]
     ]
@@ -114,8 +117,14 @@ def main() -> int:
         ),
     ]
     for s, rs in recs_by_setup.items():
-        parts += [f"## Sample hallucinations — {s}", hallucination_examples(rs, args.examples)]
-    parts += ["## Observed failure patterns", "- _TODO after reading the examples above_"]
+        parts += [
+            f"## Sample hallucinations — {s}",
+            hallucination_examples(rs, args.examples),
+        ]
+    parts += [
+        "## Observed failure patterns",
+        "- _TODO after reading the examples above_",
+    ]
 
     out = args.dir / f"phase1_summary{args.suffix}.md"
     out.write_text("\n\n".join(parts) + "\n", encoding="utf-8")

@@ -132,7 +132,11 @@ def parse_entity_list(raw: str) -> list[str]:
 
 
 def _content_tokens(text: str) -> list[str]:
-    return [t for t in re.findall(r"[a-z0-9]+", text.casefold()) if t not in ENTITY_STOPWORDS]
+    return [
+        t
+        for t in re.findall(r"[a-z0-9]+", text.casefold())
+        if t not in ENTITY_STOPWORDS
+    ]
 
 
 def ground_entities(entities: list[str], question: str) -> list[str]:
@@ -142,7 +146,10 @@ def ground_entities(entities: list[str], question: str) -> list[str]:
     hallucinated or prompt-copied names never reach Wikidata.
     """
     q_tokens = set(re.findall(r"[a-z0-9]+", question.casefold()))
-    acronyms = {a.casefold() for a in re.findall(r"\b[A-Z][A-Za-z0-9]*[A-Z][A-Za-z0-9]*\b", question)}
+    acronyms = {
+        a.casefold()
+        for a in re.findall(r"\b[A-Z][A-Za-z0-9]*[A-Z][A-Za-z0-9]*\b", question)
+    }
     kept = []
     for e in entities:
         toks = _content_tokens(e) or re.findall(r"[a-z0-9]+", e.casefold())
@@ -159,37 +166,24 @@ def _initials(name: str) -> str:
 
 
 def extract_entities(
-    question: str, *, model_id: str = MODEL_ID, max_new_tokens: int = ENTITY_MAX_NEW_TOKENS
+    question: str,
+    *,
+    model_id: str = MODEL_ID,
+    max_new_tokens: int = ENTITY_MAX_NEW_TOKENS,
 ) -> list[str]:
     """Task 2.2: LLM → JSON array → clean list of strings (never raises on bad JSON)."""
-    from src.model_utils import generate_with_logprobs  # lazy: keeps torch out of imports
+    from src.model_utils import (
+        generate_with_logprobs,
+    )  # lazy: keeps torch out of imports
 
     res = generate_with_logprobs(
-        build_entity_extraction_prompt(question), model_id=model_id, max_new_tokens=max_new_tokens
+        build_entity_extraction_prompt(question),
+        model_id=model_id,
+        max_new_tokens=max_new_tokens,
     )
     entities = ground_entities(parse_entity_list(res["prediction"]), question)
     if not entities:
-        print(f"WARNING: no entities parsed from {res['prediction']!r}", file=sys.stderr)
+        print(
+            f"WARNING: no entities parsed from {res['prediction']!r}", file=sys.stderr
+        )
     return entities
-
-
-def heuristic_entities(question: str) -> list[str]:
-    """Test-only (no LLM): runs of non-stopword tokens, longest phrases first."""
-    tokens = re.findall(r"[A-Za-z0-9][A-Za-z0-9\-/]*", question)
-    runs, cur = [], []
-    for tok in tokens:
-        if tok.casefold() in ENTITY_STOPWORDS:
-            if cur:
-                runs.append(" ".join(cur))
-                cur = []
-        else:
-            cur.append(tok)
-    if cur:
-        runs.append(" ".join(cur))
-    runs.sort(key=lambda r: -len(r.split()))
-    out: list[str] = []
-    for r in runs:
-        e = _clean_entity(r)
-        if e and e.casefold() not in {x.casefold() for x in out}:
-            out.append(e)
-    return out[:ENTITY_LIMIT]

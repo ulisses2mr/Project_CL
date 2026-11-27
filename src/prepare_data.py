@@ -53,7 +53,11 @@ def _parse_records(text: str) -> list[dict]:
     if isinstance(data, list):
         records = data
     elif isinstance(data, dict):
-        lists = [v for v in data.values() if isinstance(v, list) and v and isinstance(v[0], dict)]
+        lists = [
+            v
+            for v in data.values()
+            if isinstance(v, list) and v and isinstance(v[0], dict)
+        ]
         if not lists:
             raise SystemExit(f"Unexpected JSON structure; top-level keys: {list(data)}")
         records = lists[0]
@@ -119,7 +123,9 @@ def verify_schema(all_data: list[dict]) -> None:
             "the fields here) before splitting."
         )
     if "question_type" not in first:
-        print("WARNING: no 'question_type' field — per-type breakdowns will be 'unknown'.")
+        print(
+            "WARNING: no 'question_type' field — per-type breakdowns will be 'unknown'."
+        )
 
 
 def make_splits(all_data: list[dict], force: bool = False) -> dict[str, list[dict]]:
@@ -185,7 +191,9 @@ def make_splits(all_data: list[dict], force: bool = False) -> dict[str, list[dic
         raise SystemExit(
             f"{len(cross_split_dupes)} question(s) appear in more than one split:\n{shown}"
         )
-    print(f"Intra-split repeated questions: {intra_split_dupes} (present in the benchmark)")
+    print(
+        f"Intra-split repeated questions: {intra_split_dupes} (present in the benchmark)"
+    )
     print("No question appears in more than one split.")
 
     os.makedirs(DATA_DIR + "splits", exist_ok=True)

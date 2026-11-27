@@ -14,18 +14,39 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from src.evaluate import evaluate, load_results, save_results, substring_match, token_recall
+from src.evaluate import (
+    evaluate,
+    load_results,
+    save_results,
+    substring_match,
+    token_recall,
+)
 
 FR, CR = "Fact Retrieval", "Complex Reasoning"
 
 # One record per outcome: correct, hallucination, abstention.
 SYNTHETIC = [
-    {"id": "c", "question": "Most common skin cancer?", "answer": "Basal cell carcinoma",
-     "question_type": FR, "prediction": "The most common one is BASAL CELL CARCINOMA (BCC)."},
-    {"id": "h", "question": "Primary risk factor for BCC?", "answer": "UV radiation",
-     "question_type": FR, "prediction": "Smoking is the primary risk factor."},
-    {"id": "a", "question": "Why does X imply Y?", "answer": "Because of Z",
-     "question_type": CR, "prediction": None},
+    {
+        "id": "c",
+        "question": "Most common skin cancer?",
+        "answer": "Basal cell carcinoma",
+        "question_type": FR,
+        "prediction": "The most common one is BASAL CELL CARCINOMA (BCC).",
+    },
+    {
+        "id": "h",
+        "question": "Primary risk factor for BCC?",
+        "answer": "UV radiation",
+        "question_type": FR,
+        "prediction": "Smoking is the primary risk factor.",
+    },
+    {
+        "id": "a",
+        "question": "Why does X imply Y?",
+        "answer": "Because of Z",
+        "question_type": CR,
+        "prediction": None,
+    },
 ]
 
 
@@ -47,24 +68,41 @@ def test_overall():
 def test_by_type():
     bt = evaluate(SYNTHETIC)["by_type"]
     assert set(bt) == {FR, CR}
-    assert bt[FR]["n"] == 2 and close(bt[FR]["accuracy"], 0.5) and close(bt[FR]["hallucination_rate"], 0.5)
+    assert (
+        bt[FR]["n"] == 2
+        and close(bt[FR]["accuracy"], 0.5)
+        and close(bt[FR]["hallucination_rate"], 0.5)
+    )
     assert bt[FR]["abstention_rate"] == 0.0
     # An abstention must never count as a hallucination
-    assert bt[CR]["n"] == 1 and bt[CR]["abstention_rate"] == 1.0 and bt[CR]["hallucination_rate"] == 0.0
+    assert (
+        bt[CR]["n"] == 1
+        and bt[CR]["abstention_rate"] == 1.0
+        and bt[CR]["hallucination_rate"] == 0.0
+    )
     assert bt[CR]["accuracy_answered"] == 0.0  # no division by zero
 
 
 def test_matching_details():
-    assert substring_match("basal cell carcinoma is it", "Basal cell carcinoma.")  # trailing '.' ignored
+    assert substring_match(
+        "basal cell carcinoma is it", "Basal cell carcinoma."
+    )  # trailing '.' ignored
     assert substring_match("a  b\n c", "A B C")  # whitespace normalised
     assert not substring_match("anything", "")
-    assert not substring_match("", "x")  # empty (non-null) prediction is a hallucination
+    assert not substring_match(
+        "", "x"
+    )  # empty (non-null) prediction is a hallucination
     assert token_recall("UV light exposure", "UV radiation exposure") == 2 / 3
 
 
 def test_token_recall_matcher():
-    recs = [{"answer": "Basal cell carcinoma (BCC) is the most common type of skin cancer.",
-             "question_type": FR, "prediction": "Basal cell carcinoma is the most common skin cancer."}]
+    recs = [
+        {
+            "answer": "Basal cell carcinoma (BCC) is the most common type of skin cancer.",
+            "question_type": FR,
+            "prediction": "Basal cell carcinoma is the most common skin cancer.",
+        }
+    ]
     assert evaluate(recs, "substring")["overall"]["n_hallucination"] == 1
     assert evaluate(recs, "token_recall")["overall"]["n_correct"] == 1
 

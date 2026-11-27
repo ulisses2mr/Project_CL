@@ -30,9 +30,13 @@ from src.model_utils import generate_with_logprobs, load_model, pick_device
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--model", default=MODEL_ID, help=f"default: {MODEL_ID}")
-    parser.add_argument("--smoke", action="store_true", help=f"use {BASIC_MODEL_ID} instead")
+    parser.add_argument(
+        "--smoke", action="store_true", help=f"use {BASIC_MODEL_ID} instead"
+    )
     args = parser.parse_args()
     model_id = BASIC_MODEL_ID if args.smoke else args.model
 
@@ -73,9 +77,13 @@ def main() -> int:
         print("FAIL: empty generation")
         return 1
     if not all(math.isfinite(x) and x <= 0 for x in lps):
-        print("FAIL: log-probs not finite/negative — with 4-bit try LOAD_IN_4BIT=0 or 8-bit")
+        print(
+            "FAIL: log-probs not finite/negative — with 4-bit try LOAD_IN_4BIT=0 or 8-bit"
+        )
         return 1
-    print(f"Log-probs OK : {len(lps)} tokens, mean={res['mean_logprob']:.3f}, first={lps[:3]}")
+    print(
+        f"Log-probs OK : {len(lps)} tokens, mean={res['mean_logprob']:.3f}, first={lps[:3]}"
+    )
     print("Environment check PASSED")
     return 0
 

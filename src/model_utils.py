@@ -27,7 +27,9 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 from src.config import LOAD_IN_4BIT, MAX_NEW_TOKENS, MODEL_ID
 
 Messages = list[dict[str, str]]
-CHAT_TEMPLATE_DATE = "26 Jul 2024"  # Llama 3.2 template default; fixed for reproducibility
+CHAT_TEMPLATE_DATE = (
+    "26 Jul 2024"  # Llama 3.2 template default; fixed for reproducibility
+)
 
 # from_pretrained's precision argument was renamed torch_dtype -> dtype in
 # transformers 4.56. The Mac env pins 4.44 (only torch_dtype); Colab ships 5.x
@@ -80,7 +82,9 @@ def load_model(model_id: str = MODEL_ID, verbose: bool = True):
     if tokenizer.pad_token_id is None:
         tokenizer.pad_token = tokenizer.eos_token
     if verbose:
-        print(f"Loaded {model_id} on {device} (dtype={kwargs[DTYPE_KWARG]}, quant={quant})")
+        print(
+            f"Loaded {model_id} on {device} (dtype={kwargs[DTYPE_KWARG]}, quant={quant})"
+        )
     return tokenizer, model
 
 
@@ -93,7 +97,10 @@ def apply_chat_template(tokenizer, messages: Messages) -> str:
     # Llama 3.x templates insert "Today Date: ..."; newer transformers fill it with the
     # real date, which would make prompts depend on when/where they run. Pin it.
     return tokenizer.apply_chat_template(
-        messages, tokenize=False, add_generation_prompt=True, date_string=CHAT_TEMPLATE_DATE
+        messages,
+        tokenize=False,
+        add_generation_prompt=True,
+        date_string=CHAT_TEMPLATE_DATE,
     )
 
 
@@ -116,7 +123,9 @@ def generate_with_logprobs(
     tokenizer, model = load_model(model_id)
     text = prompt if isinstance(prompt, str) else apply_chat_template(tokenizer, prompt)
     # The template already contains <|begin_of_text|>; don't add it twice.
-    inputs = tokenizer(text, return_tensors="pt", add_special_tokens=False).to(model.device)
+    inputs = tokenizer(text, return_tensors="pt", add_special_tokens=False).to(
+        model.device
+    )
 
     out = model.generate(
         **inputs,

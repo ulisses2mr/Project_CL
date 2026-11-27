@@ -28,8 +28,14 @@ ONE_HOP_TIMEOUT_S = 20
 TWO_HOP_TIMEOUT_S = 15
 CACHE_DIR = PHASE2_DIR / "cache"
 
-STATS = {"search_calls": 0, "sparql_calls": 0, "http_429": 0, "http_errors": 0,
-         "timeouts": 0, "sparql_errors": 0}
+STATS = {
+    "search_calls": 0,
+    "sparql_calls": 0,
+    "http_429": 0,
+    "http_errors": 0,
+    "timeouts": 0,
+    "sparql_errors": 0,
+}
 
 
 def reset_stats() -> None:
@@ -85,7 +91,10 @@ def _http_json(url: str, *, retries: int = 3, timeout: float = 10.0) -> dict | N
             else:
                 STATS["http_errors"] += 1
             if exc.code in (429, 500, 502, 503, 504) and attempt < retries:
-                print(f"WARNING: HTTP {exc.code}, retrying in {delay:.0f}s", file=sys.stderr)
+                print(
+                    f"WARNING: HTTP {exc.code}, retrying in {delay:.0f}s",
+                    file=sys.stderr,
+                )
                 time.sleep(delay)
                 delay *= 2
                 continue
@@ -104,7 +113,11 @@ def _http_json(url: str, *, retries: int = 3, timeout: float = 10.0) -> dict | N
 
 
 def search_wikidata_entity(
-    name: str, *, sleep_s: float = SLEEP_S, cache: JsonCache | None = None, retries: int = 3
+    name: str,
+    *,
+    sleep_s: float = SLEEP_S,
+    cache: JsonCache | None = None,
+    retries: int = 3,
 ) -> str | None:
     """Task 2.3: top-1 QID for an entity name, or None. Sleeps after every API call."""
     name = " ".join(str(name).split())
@@ -117,8 +130,15 @@ def search_wikidata_entity(
             return cached.get("qid")
 
     params = urllib.parse.urlencode(
-        {"action": "wbsearchentities", "search": name, "language": "en",
-         "uselang": "en", "type": "item", "limit": 1, "format": "json"}
+        {
+            "action": "wbsearchentities",
+            "search": name,
+            "language": "en",
+            "uselang": "en",
+            "type": "item",
+            "limit": 1,
+            "format": "json",
+        }
     )
     STATS["search_calls"] += 1
     data = _http_json(f"{WIKIDATA_API_URL}?{params}", retries=retries)
@@ -193,7 +213,11 @@ def _short_prop(prop_iri: str | None, prop_label: str | None) -> str | None:
 
 def _sparql_rows(query: str, *, timeout: float, retries: int = 2) -> list[dict]:
     """Run one SPARQL query via plain urllib; return bindings or [] on any failure."""
-    url = SPARQL_ENDPOINT + "?" + urllib.parse.urlencode({"query": query, "format": "json"})
+    url = (
+        SPARQL_ENDPOINT
+        + "?"
+        + urllib.parse.urlencode({"query": query, "format": "json"})
+    )
     headers = {"User-Agent": USER_AGENT, "Accept": "application/sparql-results+json"}
     delay = 1.0
     for attempt in range(1, retries + 1):
@@ -213,8 +237,11 @@ def _sparql_rows(query: str, *, timeout: float, retries: int = 2) -> list[dict]:
                 except (TypeError, ValueError):
                     pass
             retryable = exc.code in (429, 500, 502, 503, 504) and attempt < retries
-            print(f"WARNING: SPARQL HTTP {exc.code}" +
-                  (f", retrying in {wait:.0f}s" if retryable else " - skipping"), file=sys.stderr)
+            print(
+                f"WARNING: SPARQL HTTP {exc.code}"
+                + (f", retrying in {wait:.0f}s" if retryable else " - skipping"),
+                file=sys.stderr,
+            )
             if not retryable:
                 return []
             time.sleep(wait)
@@ -228,7 +255,10 @@ def _sparql_rows(query: str, *, timeout: float, retries: int = 2) -> list[dict]:
 
 
 def fetch_triples(
-    qid: str, *, label: str | None = None, sleep_s: float = SLEEP_S,
+    qid: str,
+    *,
+    label: str | None = None,
+    sleep_s: float = SLEEP_S,
     cache: JsonCache | None = None,
 ) -> list[str]:
     """Task 2.4: 1-hop (<=30) + 2-hop (<=20) triples for a QID, as readable strings.
@@ -244,7 +274,7 @@ def fetch_triples(
 
     subject = label or qid
     triples: list[str] = []
-    mids: dict[str, tuple[str, str]] = {}   # mid QID -> (prop1 label, mid label)
+    mids: dict[str, tuple[str, str]] = {}  # mid QID -> (prop1 label, mid label)
     errors_before = STATS["sparql_errors"]
 
     one_hop = ONE_HOP_QUERY.replace("__QID__", qid).replace("__CAP__", str(ONE_HOP_CAP))
@@ -262,15 +292,20 @@ def fetch_triples(
 
     if mids:
         values = " ".join(f"wd:{m}" for m in mids)
-        two_hop = (TWO_HOP_QUERY.replace("__MIDS__", values)
-                   .replace("__QID__", qid).replace("__CAP__", str(TWO_HOP_CAP)))
+        two_hop = (
+            TWO_HOP_QUERY.replace("__MIDS__", values)
+            .replace("__QID__", qid)
+            .replace("__CAP__", str(TWO_HOP_CAP))
+        )
         for row in _sparql_rows(two_hop, timeout=TWO_HOP_TIMEOUT_S):
             m = _ENTITY_IRI_RE.match(_binding(row, "mid") or "")
             prop2 = _binding(row, "prop2Label")
             obj = _binding(row, "obj")
             if m and m.group(1) in mids and prop2 and obj:
                 prop1, mid_label = mids[m.group(1)]
-                triples.append(f"{subject} -- {prop1} --> {mid_label} -- {prop2} --> {obj}")
+                triples.append(
+                    f"{subject} -- {prop1} --> {mid_label} -- {prop2} --> {obj}"
+                )
         time.sleep(sleep_s)
 
     unique = list(dict.fromkeys(triples))
@@ -278,6 +313,7 @@ def fetch_triples(
     if cache is not None and one_hop_ok:
         cache.put(qid, {"triples": unique})
     return unique
+
 
 # ── Targeted medical properties (both directions) ─────────────────────────
 # The generic 1-hop query is capped at 30 rows and is dominated by non-clinical
@@ -331,7 +367,10 @@ LIMIT __CAP__
 
 
 def fetch_medical_triples(
-    qid: str, *, label: str | None = None, sleep_s: float = SLEEP_S,
+    qid: str,
+    *,
+    label: str | None = None,
+    sleep_s: float = SLEEP_S,
     cache: JsonCache | None = None,
 ) -> list[str]:
     """Clinical-relation triples for a QID (forward and reverse); [] on failure."""
@@ -341,11 +380,13 @@ def fetch_medical_triples(
         cached = cache.get(qid)
         if cached is not None:
             return list(cached.get("triples", []))
-    q = (MEDICAL_QUERY.replace("__QID__", qid)
-         .replace("VALUES ?p { __FWD__ }\n", "")
-         .replace("__FWD_STR__", ", ".join(f'"{p}"' for p in MEDICAL_PROPS))
-         .replace("__REV_STR__", ", ".join(f'"{p}"' for p in MEDICAL_REVERSE))
-         .replace("__CAP__", str(MEDICAL_CAP)))
+    q = (
+        MEDICAL_QUERY.replace("__QID__", qid)
+        .replace("VALUES ?p { __FWD__ }\n", "")
+        .replace("__FWD_STR__", ", ".join(f'"{p}"' for p in MEDICAL_PROPS))
+        .replace("__REV_STR__", ", ".join(f'"{p}"' for p in MEDICAL_REVERSE))
+        .replace("__CAP__", str(MEDICAL_CAP))
+    )
     errors_before = STATS["sparql_errors"]
     subject = label or qid
     triples = []

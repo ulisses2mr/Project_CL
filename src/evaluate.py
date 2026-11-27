@@ -83,7 +83,11 @@ def outcome(record: dict, matcher: str = "substring") -> str:
     pred = record.get(PREDICTION_FIELD)
     if pred is None:
         return "abstention"
-    return "correct" if MATCHERS[matcher](str(pred), str(record[ANSWER_FIELD])) else "hallucination"
+    return (
+        "correct"
+        if MATCHERS[matcher](str(pred), str(record[ANSWER_FIELD]))
+        else "hallucination"
+    )
 
 
 def _rates(outcomes: list[str]) -> dict:
@@ -139,7 +143,9 @@ def save_results(records: list[dict], metrics: dict, path: str | Path) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
     with open(tmp, "w", encoding="utf-8") as f:
-        json.dump({"metrics": metrics, "records": records}, f, ensure_ascii=False, indent=2)
+        json.dump(
+            {"metrics": metrics, "records": records}, f, ensure_ascii=False, indent=2
+        )
     tmp.replace(path)
     return path
 

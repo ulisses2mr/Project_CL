@@ -24,7 +24,10 @@ FR = "Fact Retrieval"
 
 # ── Task 2.2: entity extraction parsing ──────────────────────────────────────
 def test_parse_clean_json_array():
-    assert p2.parse_entity_list('["pembrolizumab", "EGFR"]') == ["pembrolizumab", "EGFR"]
+    assert p2.parse_entity_list('["pembrolizumab", "EGFR"]') == [
+        "pembrolizumab",
+        "EGFR",
+    ]
 
 
 def test_parse_markdown_fenced_array():
@@ -38,7 +41,10 @@ def test_parse_prose_wrapped_array():
 
 
 def test_parse_dict_wrapper():
-    assert p2.parse_entity_list('{"entities": ["BRCA1", "breast cancer"]}') == ["BRCA1", "breast cancer"]
+    assert p2.parse_entity_list('{"entities": ["BRCA1", "breast cancer"]}') == [
+        "BRCA1",
+        "breast cancer",
+    ]
 
 
 def test_parse_comma_separated_fallback():
@@ -66,9 +72,13 @@ def test_parse_empty_and_garbage():
 
 def test_extract_entities_uses_generator_and_cleans_output():
     with mock.patch(
-        "src.model_utils.generate_with_logprobs", return_value={"prediction": '```json\n["EGFR", "gefitinib"]\n```'}
+        "src.model_utils.generate_with_logprobs",
+        return_value={"prediction": '```json\n["EGFR", "gefitinib"]\n```'},
     ) as gen:
-        assert p2.extract_entities("Is gefitinib an EGFR inhibitor?") == ["EGFR", "gefitinib"]
+        assert p2.extract_entities("Is gefitinib an EGFR inhibitor?") == [
+            "EGFR",
+            "gefitinib",
+        ]
     prompt = gen.call_args.args[0]
     assert prompt[0]["role"] == "system" and "JSON array" in prompt[1]["content"]
 
@@ -76,9 +86,12 @@ def test_extract_entities_uses_generator_and_cleans_output():
 def test_extract_entities_drops_entities_not_in_question():
     # Regression: the model used to copy example names ("FOLFOX") into unrelated questions.
     with mock.patch(
-        "src.model_utils.generate_with_logprobs", return_value={"prediction": '["FOLFOX", "thyroid cancer"]'}
+        "src.model_utils.generate_with_logprobs",
+        return_value={"prediction": '["FOLFOX", "thyroid cancer"]'},
     ):
-        assert p2.extract_entities("Which therapies treat metastatic thyroid cancer?") == ["thyroid cancer"]
+        assert p2.extract_entities(
+            "Which therapies treat metastatic thyroid cancer?"
+        ) == ["thyroid cancer"]
 
 
 # ── Task 2.3: Wikidata search ────────────────────────────────────────────────
@@ -97,7 +110,9 @@ class _FakeResp:
 
 
 def _patch_urlopen(payload):
-    return mock.patch.object(p2.urllib.request, "urlopen", return_value=_FakeResp(payload))
+    return mock.patch.object(
+        p2.urllib.request, "urlopen", return_value=_FakeResp(payload)
+    )
 
 
 def test_search_returns_top_qid_and_caches():
@@ -105,12 +120,20 @@ def test_search_returns_top_qid_and_caches():
     with tempfile.TemporaryDirectory() as d:
         cache = p2.JsonCache(Path(d) / "qids.json")
         with _patch_urlopen(payload) as urlopen:
-            assert p2.search_wikidata_entity("pembrolizumab", sleep_s=0, cache=cache) == "Q13896859"
+            assert (
+                p2.search_wikidata_entity("pembrolizumab", sleep_s=0, cache=cache)
+                == "Q13896859"
+            )
             assert urlopen.call_count == 1
             # second call is served from the cache, no HTTP request
-            assert p2.search_wikidata_entity("Pembrolizumab", sleep_s=0, cache=cache) == "Q13896859"
+            assert (
+                p2.search_wikidata_entity("Pembrolizumab", sleep_s=0, cache=cache)
+                == "Q13896859"
+            )
             assert urlopen.call_count == 1
-        assert p2.JsonCache(Path(d) / "qids.json").get("pembrolizumab") == {"qid": "Q13896859"}
+        assert p2.JsonCache(Path(d) / "qids.json").get("pembrolizumab") == {
+            "qid": "Q13896859"
+        }
     request = urlopen.call_args.args[0]
     assert "wbsearchentities" in request.full_url
     assert request.headers["User-agent"] == p2.USER_AGENT
@@ -126,7 +149,9 @@ def test_search_does_not_cache_transient_failure():
         cache = p2.JsonCache(Path(d) / "qids.json")
         with mock.patch.object(p2, "_http_json", return_value=None):
             assert p2.search_wikidata_entity("EGFR", sleep_s=0, cache=cache) is None
-        assert cache.get("egfr") is None  # a rerun will retry instead of remembering the miss
+        assert (
+            cache.get("egfr") is None
+        )  # a rerun will retry instead of remembering the miss
 
 
 def test_search_skips_stopwords():
@@ -138,19 +163,27 @@ def test_search_skips_stopwords():
 # ── Task 2.4: SPARQL triple retrieval ───────────────────────────────────────
 def _rows_one_hop():
     return [
-        {"prop": {"value": "http://www.wikidata.org/prop/direct/P2175"},
-         "propLabel": {"value": "medical condition treated"}, "obj": {"value": "melanoma"}},
-        {"prop": {"value": "http://www.wikidata.org/prop/direct/P31"},
-         "obj": {"value": "pharmaceutical drug"}},  # label-less property → P-number fallback
+        {
+            "prop": {"value": "http://www.wikidata.org/prop/direct/P2175"},
+            "propLabel": {"value": "medical condition treated"},
+            "obj": {"value": "melanoma"},
+        },
+        {
+            "prop": {"value": "http://www.wikidata.org/prop/direct/P31"},
+            "obj": {"value": "pharmaceutical drug"},
+        },  # label-less property → P-number fallback
     ]
 
 
 def _rows_two_hop():
     return [
-        {"mid": {"value": "http://www.wikidata.org/entity/Q187661"},
-         "midLabel": {"value": "nivolumab"},
-         "prop2": {"value": "http://www.wikidata.org/prop/direct/P2175"},
-         "prop2Label": {"value": "medical condition treated"}, "obj": {"value": "melanoma"}},
+        {
+            "mid": {"value": "http://www.wikidata.org/entity/Q187661"},
+            "midLabel": {"value": "nivolumab"},
+            "prop2": {"value": "http://www.wikidata.org/prop/direct/P2175"},
+            "prop2Label": {"value": "medical condition treated"},
+            "obj": {"value": "melanoma"},
+        },
     ]
 
 
@@ -166,7 +199,10 @@ def test_fetch_triples_formats_and_dedupes():
 
     assert "pembrolizumab -- medical condition treated --> melanoma" in triples
     assert "pembrolizumab -- P31 --> pharmaceutical drug" in triples
-    assert "pembrolizumab --> nivolumab -- medical condition treated --> melanoma" in triples
+    assert (
+        "pembrolizumab --> nivolumab -- medical condition treated --> melanoma"
+        in triples
+    )
     assert len(triples) == len(set(triples))
     assert "wd:Q13896859" in seen[0] and "wd:Q13896859" in seen[1]
 
@@ -174,7 +210,9 @@ def test_fetch_triples_formats_and_dedupes():
 def test_fetch_triples_caches_and_survives_timeout():
     with tempfile.TemporaryDirectory() as d:
         cache = p2.JsonCache(Path(d) / "triples.json")
-        with mock.patch.object(p2, "_sparql_rows", return_value=[]):  # timeout → empty rows
+        with mock.patch.object(
+            p2, "_sparql_rows", return_value=[]
+        ):  # timeout → empty rows
             assert p2.fetch_triples("Q1", sleep_s=0, cache=cache) == []
         assert cache.get("Q1") == {"triples": []}
 
@@ -188,7 +226,9 @@ def test_fetch_triples_does_not_cache_a_throttled_result():
         cache = p2.JsonCache(Path(d) / "triples.json")
         with mock.patch.object(p2, "_sparql_rows", side_effect=failing_rows):
             assert p2.fetch_triples("Q1", sleep_s=0, cache=cache) == []
-        assert cache.get("Q1") is None  # retried on the next run, not frozen as 0 triples
+        assert (
+            cache.get("Q1") is None
+        )  # retried on the next run, not frozen as 0 triples
 
 
 def test_fetch_triples_rejects_bad_qid():
@@ -203,11 +243,16 @@ def test_fetch_triples_rejects_bad_qid():
 def test_sparql_failure_is_swallowed():
     from urllib.error import HTTPError
 
-    err = HTTPError(p2.SPARQL_ENDPOINT, 429, "Too Many Requests", {"retry-after": "0"}, None)
-    with mock.patch.object(p2.time, "sleep"), mock.patch(
-        "SPARQLWrapper.SPARQLWrapper.query", side_effect=err
+    err = HTTPError(
+        p2.SPARQL_ENDPOINT, 429, "Too Many Requests", {"retry-after": "0"}, None
+    )
+    with (
+        mock.patch.object(p2.time, "sleep"),
+        mock.patch("SPARQLWrapper.SPARQLWrapper.query", side_effect=err),
     ):
-        assert p2._sparql_rows("SELECT * WHERE { ?s ?p ?o }", timeout=1, retries=2) == []
+        assert (
+            p2._sparql_rows("SELECT * WHERE { ?s ?p ?o }", timeout=1, retries=2) == []
+        )
     assert p2.STATS["http_429"] >= 1
 
 
@@ -219,14 +264,20 @@ def test_retrieve_context_chains_search_and_fetch():
     def fake_fetch(qid, *, label=None, **_):
         return [f"{label} -- medical condition treated --> melanoma"]
 
-    with mock.patch.object(p2, "extract_entities", return_value=["pembrolizumab", "unknown thing"]), \
-         mock.patch.object(p2, "search_wikidata_entity", side_effect=fake_search), \
-         mock.patch.object(p2, "fetch_triples", side_effect=fake_fetch), \
-         mock.patch.object(p2, "fetch_medical_triples", return_value=[]):
+    with (
+        mock.patch.object(
+            p2, "extract_entities", return_value=["pembrolizumab", "unknown thing"]
+        ),
+        mock.patch.object(p2, "search_wikidata_entity", side_effect=fake_search),
+        mock.patch.object(p2, "fetch_triples", side_effect=fake_fetch),
+        mock.patch.object(p2, "fetch_medical_triples", return_value=[]),
+    ):
         ctx = p2.retrieve_context("question", sleep_s=0)
 
     assert ctx["entities"] == ["pembrolizumab", "unknown thing"]
-    assert ctx["matched"] == [{"name": "pembrolizumab", "qid": "Q13896859", "num_triples": 1}]
+    assert ctx["matched"] == [
+        {"name": "pembrolizumab", "qid": "Q13896859", "num_triples": 1}
+    ]
     assert ctx["unmatched"] == ["unknown thing"]
     assert ctx["triples"] == ["pembrolizumab -- medical condition treated --> melanoma"]
 
@@ -238,7 +289,11 @@ def test_rag_prompt_with_triples():
     assert len(msgs) == 2 and msgs[0]["role"] == "system"
     user = msgs[1]["content"]
     assert "Background facts from Wikidata" in user and "melanoma" in user
-    assert sum(1 for line in user.splitlines() if line.startswith("- ")) == p2.TRIPLE_PROMPT_CAP == 15
+    assert (
+        sum(1 for line in user.splitlines() if line.startswith("- "))
+        == p2.TRIPLE_PROMPT_CAP
+        == 15
+    )
     assert "drug59" not in user  # beyond the cap
 
 
@@ -274,19 +329,32 @@ def test_rank_triples_boosts_relations_the_question_asks_about():
 
 def test_ground_entities_keeps_acronym_expansions():
     from src.entity_extraction import ground_entities
+
     q = "What is the treatment for high-risk CSCC?"
     assert ground_entities(["cutaneous squamous cell carcinoma", "FOLFOX"], q) == [
-        "cutaneous squamous cell carcinoma"]
+        "cutaneous squamous cell carcinoma"
+    ]
 
 
 # ── Task 2.7/2.8: record shape and diagnostics ──────────────────────────────
 def _record(qid: str, qtype: str, triples: int, prediction: str) -> dict:
     return {
-        "id": qid, "question": "q", "answer": "pembrolizumab", "question_type": qtype,
-        "prediction": prediction, "mean_logprob": -0.5, "token_logprobs": [-0.5],
-        "num_tokens": 5, "retrieved_entities": [{"name": "x", "qid": "Q1", "num_triples": triples}],
-        "unmatched_entities": [], "num_triples": triples, "retrieval_failed": triples == 0,
-        "retrieval_time_s": 2.0, "inference_time_s": 1.0, "setup": "wikidata_rag", "model": "m",
+        "id": qid,
+        "question": "q",
+        "answer": "pembrolizumab",
+        "question_type": qtype,
+        "prediction": prediction,
+        "mean_logprob": -0.5,
+        "token_logprobs": [-0.5],
+        "num_tokens": 5,
+        "retrieved_entities": [{"name": "x", "qid": "Q1", "num_triples": triples}],
+        "unmatched_entities": [],
+        "num_triples": triples,
+        "retrieval_failed": triples == 0,
+        "retrieval_time_s": 2.0,
+        "inference_time_s": 1.0,
+        "setup": "wikidata_rag",
+        "model": "m",
     }
 
 
@@ -311,15 +379,35 @@ def test_run_wikidata_rag_resumes_from_partial():
     with tempfile.TemporaryDirectory() as d:
         out = Path(d) / "res.json"
         partial = out.with_suffix(".partial.jsonl")
-        partial.write_text(json.dumps({**recs[0], "prediction": "cached"}) + "\n", encoding="utf-8")
+        partial.write_text(
+            json.dumps({**recs[0], "prediction": "cached"}) + "\n", encoding="utf-8"
+        )
         fake_context = {"entities": [], "matched": [], "unmatched": [], "triples": []}
-        with mock.patch.object(p2, "retrieve_context", return_value=fake_context) as retrieve, \
-             mock.patch.object(p2, "generate_with_logprobs", return_value={
-                 "prediction": "pembrolizumab", "mean_logprob": -0.1,
-                 "token_logprobs": [-0.1], "num_tokens": 1}):
+        with (
+            mock.patch.object(
+                p2, "retrieve_context", return_value=fake_context
+            ) as retrieve,
+            mock.patch.object(
+                p2,
+                "generate_with_logprobs",
+                return_value={
+                    "prediction": "pembrolizumab",
+                    "mean_logprob": -0.1,
+                    "token_logprobs": [-0.1],
+                    "num_tokens": 1,
+                },
+            ),
+        ):
             records, metrics = p2.run_wikidata_rag(
-                recs, out, model_id="m", max_new_tokens=8, sleep_s=0,
-                caches=(p2.JsonCache(Path(d) / "q.json"), p2.JsonCache(Path(d) / "t.json")),
+                recs,
+                out,
+                model_id="m",
+                max_new_tokens=8,
+                sleep_s=0,
+                caches=(
+                    p2.JsonCache(Path(d) / "q.json"),
+                    p2.JsonCache(Path(d) / "t.json"),
+                ),
             )
         assert [r["prediction"] for r in records] == ["cached", "pembrolizumab"]
         assert retrieve.call_count == 1  # the cached record was not retrieved again

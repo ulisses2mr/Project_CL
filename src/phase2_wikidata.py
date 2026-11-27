@@ -28,18 +28,38 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src.config import (
-    BASIC_MODEL_ID, DEV_PATH, ID_FIELD, MAX_NEW_TOKENS, MODEL_ID,
-    PHASE2_DIR, QUESTION_FIELD, TEST_PATH, TYPE_FIELD,
+    BASIC_MODEL_ID,
+    DEV_PATH,
+    ID_FIELD,
+    MAX_NEW_TOKENS,
+    MODEL_ID,
+    PHASE2_DIR,
+    QUESTION_FIELD,
+    TEST_PATH,
+    TYPE_FIELD,
 )
 from src.entity_extraction import (
-    ENTITY_LIMIT, ENTITY_MAX_NEW_TOKENS, ENTITY_STOPWORDS, extract_entities, heuristic_entities,
+    ENTITY_LIMIT,
+    ENTITY_MAX_NEW_TOKENS,
+    ENTITY_STOPWORDS,
+    extract_entities,
+    heuristic_entities,
 )
 from src.evaluate import evaluate_all, format_metrics, save_results
 from src.model_utils import Messages, generate_with_logprobs
 from src.phase1_baseline import SYSTEM_PROMPT, build_prompt_zero_shot
 from src.wikidata_client import (
-    CACHE_DIR, MEDICAL_PROPS, MEDICAL_REVERSE, SLEEP_S, STATS, JsonCache, default_caches,
-    fetch_medical_triples, fetch_triples, reset_stats, search_wikidata_entity,
+    CACHE_DIR,
+    MEDICAL_PROPS,
+    MEDICAL_REVERSE,
+    SLEEP_S,
+    STATS,
+    JsonCache,
+    default_caches,
+    fetch_medical_triples,
+    fetch_triples,
+    reset_stats,
+    search_wikidata_entity,
 )
 
 NO_LLM = False  # set by --no-llm: heuristic entities, no model, no generation
@@ -70,8 +90,13 @@ def retrieve_context(
     Returns {"entities", "matched" ([{"name","qid","num_triples"}]), "unmatched", "triples"}.
     """
     # entities = extract_entities(question, model_id=model_id, max_new_tokens=max_new_tokens)
-    entities = (heuristic_entities(question) if NO_LLM
-                else extract_entities(question, model_id=model_id, max_new_tokens=max_new_tokens))
+    entities = (
+        heuristic_entities(question)
+        if NO_LLM
+        else extract_entities(
+            question, model_id=model_id, max_new_tokens=max_new_tokens
+        )
+    )
     matched: list[dict] = []
     unmatched: list[str] = []
     triples: list[str] = []
@@ -81,7 +106,12 @@ def retrieve_context(
             unmatched.append(name)
             continue
         found = fetch_triples(qid, label=name, sleep_s=sleep_s, cache=triple_cache)
-        found = fetch_medical_triples(qid, label=name, sleep_s=sleep_s, cache=_medical_cache()) + found
+        found = (
+            fetch_medical_triples(
+                qid, label=name, sleep_s=sleep_s, cache=_medical_cache()
+            )
+            + found
+        )
         matched.append({"name": name, "qid": qid, "num_triples": len(found)})
         triples.extend(found)
     return {
@@ -99,35 +129,120 @@ _WORD_RE = _re.compile(r"[a-z0-9]+")
 
 
 def _content_words(text: str) -> set[str]:
-    words = (w for w in _WORD_RE.findall(text.casefold()) if w not in ENTITY_STOPWORDS and len(w) > 1)
-    return {w[:-1] if len(w) > 4 and w.endswith("s") else w for w in words}  # crude plural fold
+    words = (
+        w
+        for w in _WORD_RE.findall(text.casefold())
+        if w not in ENTITY_STOPWORDS and len(w) > 1
+    )
+    return {
+        w[:-1] if len(w) > 4 and w.endswith("s") else w for w in words
+    }  # crude plural fold
 
 
 # Question words that signal which clinical relation is being asked about.
 INTENT_WORDS = {
-    "drug or therapy used for treatment": {"treat", "treated", "treating", "treatment", "therapy",
-        "therapies", "drug", "drugs", "medication", "chemotherapy", "targeted", "agent",
-        "agents", "inhibitor", "inhibitors", "regimen", "manage", "management", "first-line"},
-    "medical condition treated": {"treat", "treated", "indicated", "indication", "used", "approved"},
-    "risk factor": {"risk", "factor", "factors", "predispose", "predisposition", "cause", "causes"},
+    "drug or therapy used for treatment": {
+        "treat",
+        "treated",
+        "treating",
+        "treatment",
+        "therapy",
+        "therapies",
+        "drug",
+        "drugs",
+        "medication",
+        "chemotherapy",
+        "targeted",
+        "agent",
+        "agents",
+        "inhibitor",
+        "inhibitors",
+        "regimen",
+        "manage",
+        "management",
+        "first-line",
+    },
+    "medical condition treated": {
+        "treat",
+        "treated",
+        "indicated",
+        "indication",
+        "used",
+        "approved",
+    },
+    "risk factor": {
+        "risk",
+        "factor",
+        "factors",
+        "predispose",
+        "predisposition",
+        "cause",
+        "causes",
+    },
     "is a risk factor for": {"risk", "factor", "factors", "lead", "increase"},
-    "symptoms and signs": {"symptom", "symptoms", "sign", "signs", "present", "presentation", "manifest"},
-    "possible medical findings": {"finding", "findings", "symptom", "symptoms", "sign", "signs"},
-    "genetic association": {"gene", "genes", "genetic", "mutation", "mutations", "hereditary",
-        "inherited", "syndrome", "germline", "variant", "variants"},
+    "symptoms and signs": {
+        "symptom",
+        "symptoms",
+        "sign",
+        "signs",
+        "present",
+        "presentation",
+        "manifest",
+    },
+    "possible medical findings": {
+        "finding",
+        "findings",
+        "symptom",
+        "symptoms",
+        "sign",
+        "signs",
+    },
+    "genetic association": {
+        "gene",
+        "genes",
+        "genetic",
+        "mutation",
+        "mutations",
+        "hereditary",
+        "inherited",
+        "syndrome",
+        "germline",
+        "variant",
+        "variants",
+    },
     "has cause": {"cause", "causes", "caused", "etiology", "why"},
     "causes": {"cause", "causes", "lead", "leads"},
     "side effect": {"side", "adverse", "toxicity", "toxicities", "effect", "effects"},
-    "medical examinations": {"diagnose", "diagnosed", "diagnosis", "test", "tests", "screening",
-        "imaging", "biopsy", "exam", "examination", "detect", "workup"},
+    "medical examinations": {
+        "diagnose",
+        "diagnosed",
+        "diagnosis",
+        "test",
+        "tests",
+        "screening",
+        "imaging",
+        "biopsy",
+        "exam",
+        "examination",
+        "detect",
+        "workup",
+    },
     "may prevent": {"prevent", "prevention", "reduce", "prophylaxis"},
-    "significant drug interaction": {"interaction", "interactions", "interact", "combined"},
+    "significant drug interaction": {
+        "interaction",
+        "interactions",
+        "interact",
+        "combined",
+    },
 }
 MIN_TRIPLE_SCORE = 2  # tuned on dev only
 
 
 def rank_triples(
-    question: str, triples: list[str], cap: int = TRIPLE_PROMPT_CAP, min_score: int | None = None,
+    question: str,
+    triples: list[str],
+    cap: int = TRIPLE_PROMPT_CAP,
+    min_score: int | None = None,
 ) -> list[str]:
     """Keep the triples relevant to the question, best first.
 
@@ -145,7 +260,9 @@ def rank_triples(
         parts = t.split(" -- ")
         tail = t.split(" -- ", 1)[1] if len(parts) > 1 else t
         score = len(q & _content_words(tail))
-        relation = parts[1].split(" --> ")[0] if len(parts) > 1 else ""  # "S -- rel --> O"
+        relation = (
+            parts[1].split(" --> ")[0] if len(parts) > 1 else ""
+        )  # "S -- rel --> O"
         if q_raw & INTENT_WORDS.get(relation, set()):
             score += 2
         if score >= min_score:
@@ -168,7 +285,10 @@ def build_rag_prompt(question: str, triples: list[str]) -> Messages:
         "them only if they help, otherwise rely on your own medical knowledge):\n"
         f"{shown}\n\nQuestion: {question}"
     )
-    return [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user}]
+    return [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": user},
+    ]
 
 
 # ── Task 2.7: run over a split ───────────────────────────────────────────────
@@ -236,7 +356,9 @@ def run_wikidata_rag(
     if todo:
         # Untimed warm-up: model load / first-call kernel costs would skew latency.
         generate_with_logprobs(
-            build_rag_prompt(todo[0][QUESTION_FIELD], []), model_id=model_id, max_new_tokens=4
+            build_rag_prompt(todo[0][QUESTION_FIELD], []),
+            model_id=model_id,
+            max_new_tokens=4,
         )
 
     with open(partial, "a", encoding="utf-8") as fout:
@@ -287,10 +409,12 @@ def run_wikidata_rag(
 
     assert len(ordered) == len(records), "record count mismatch"
     print(f"\n[wikidata_rag] saved {len(ordered)} records -> {out_path}")
-    print(f"[wikidata_rag] 0-triple rate {metrics['retrieval_failure_rate']:.1%} | "
-          f"mean triples {metrics['mean_triples']:.1f} | "
-          f"retrieval {metrics['mean_retrieval_time_s']:.2f}s | "
-          f"generation {metrics['mean_inference_time_s']:.2f}s per question")
+    print(
+        f"[wikidata_rag] 0-triple rate {metrics['retrieval_failure_rate']:.1%} | "
+        f"mean triples {metrics['mean_triples']:.1f} | "
+        f"retrieval {metrics['mean_retrieval_time_s']:.2f}s | "
+        f"generation {metrics['mean_inference_time_s']:.2f}s per question"
+    )
     for matcher in ("substring", "token_recall"):
         print(format_metrics(metrics[matcher]), "\n")
     return ordered, metrics
@@ -311,8 +435,11 @@ def dry_run(
     n_test = len(load_split(TEST_PATH))
     reset_stats()
     records, metrics = run_wikidata_rag(
-        dev, Path(out_dir) / "dry_run_results.json",
-        model_id=model_id, max_new_tokens=max_new_tokens, sleep_s=sleep_s,
+        dev,
+        Path(out_dir) / "dry_run_results.json",
+        model_id=model_id,
+        max_new_tokens=max_new_tokens,
+        sleep_s=sleep_s,
         caches=default_caches(cache_dir),
     )
     per_q = metrics["mean_retrieval_time_s"] + metrics["mean_inference_time_s"]
@@ -341,7 +468,9 @@ def dry_run(
         "| --- | ---: | ---: | ---: |",
     ]
     for qtype, b in sorted(by_type.items()):
-        lines.append(f"| {qtype} | {b['n']} | {b['failed'] / b['n']:.1%} | {b['triples'] / b['n']:.1f} |")
+        lines.append(
+            f"| {qtype} | {b['n']} | {b['failed'] / b['n']:.1%} | {b['triples'] / b['n']:.1f} |"
+        )
     lines += [
         "",
         "## Timing",
@@ -351,7 +480,9 @@ def dry_run(
         f"{estimate_min:.0f} min ({estimate_min / 60:.1f} h), retrieval + generation",
     ]
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "dry_run_summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (out_dir / "dry_run_summary.md").write_text(
+        "\n".join(lines) + "\n", encoding="utf-8"
+    )
     print("\n".join(lines))
     print(f"\nWritten to {out_dir / 'dry_run_summary.md'}")
     return records, metrics
@@ -359,7 +490,12 @@ def dry_run(
 
 # ── prompt preview (Tasks 2.2 / 2.4 / 2.6) ───────────────────────────────────
 def preview(
-    n: int, *, model_id: str, max_new_tokens: int, split: str = "test", cache_dir: Path = CACHE_DIR
+    n: int,
+    *,
+    model_id: str,
+    max_new_tokens: int,
+    split: str = "test",
+    cache_dir: Path = CACHE_DIR,
 ) -> None:
     records = load_split(TEST_PATH if split == "test" else DEV_PATH)[:n]
     qid_cache, triple_cache = default_caches(cache_dir)
@@ -367,11 +503,15 @@ def preview(
         print("=" * 100)
         print(f"[{record[TYPE_FIELD]}] {record[QUESTION_FIELD]}")
         context = retrieve_context(
-            record[QUESTION_FIELD], model_id=model_id,
-            qid_cache=qid_cache, triple_cache=triple_cache,
+            record[QUESTION_FIELD],
+            model_id=model_id,
+            qid_cache=qid_cache,
+            triple_cache=triple_cache,
         )
         print(f"  entities  : {context['entities']}")
-        print(f"  matched   : {[(m['name'], m['qid'], m['num_triples']) for m in context['matched']]}")
+        print(
+            f"  matched   : {[(m['name'], m['qid'], m['num_triples']) for m in context['matched']]}"
+        )
         print(f"  unmatched : {context['unmatched']}")
         print(f"  triples   : {len(context['triples'])}")
         relevant = rank_triples(record[QUESTION_FIELD], context["triples"])
@@ -379,28 +519,56 @@ def preview(
         for triple in relevant[:5]:
             print(f"    - {triple}")
         prompt = build_rag_prompt(record[QUESTION_FIELD], relevant)
-        print(f"  prompt    : {'zero-shot (no relevant triples)' if not relevant else 'grounded'}")
+        print(
+            f"  prompt    : {'zero-shot (no relevant triples)' if not relevant else 'grounded'}"
+        )
         print(f"  --- user message ---\n{prompt[-1]['content']}\n")
         if NO_LLM:
             continue
-        res = generate_with_logprobs(prompt, model_id=model_id, max_new_tokens=max_new_tokens)
+        res = generate_with_logprobs(
+            prompt, model_id=model_id, max_new_tokens=max_new_tokens
+        )
         print(f"  PRED: {res['prediction']!r} (mean lp {res['mean_logprob']:.3f})")
 
 
 def main() -> int:
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--dry-run", type=int, metavar="N", help="Task 2.5: N dev questions + runtime estimate")
-    p.add_argument("--preview", type=int, metavar="N", help="print entities/triples/prompt for N questions")
-    p.add_argument("--split", choices=("test", "dev"), default="test", help="split for --preview")
-    p.add_argument("--limit", type=int, default=None, help="only the first N test questions")
+    p = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    p.add_argument(
+        "--dry-run",
+        type=int,
+        metavar="N",
+        help="Task 2.5: N dev questions + runtime estimate",
+    )
+    p.add_argument(
+        "--preview",
+        type=int,
+        metavar="N",
+        help="print entities/triples/prompt for N questions",
+    )
+    p.add_argument(
+        "--split", choices=("test", "dev"), default="test", help="split for --preview"
+    )
+    p.add_argument(
+        "--limit", type=int, default=None, help="only the first N test questions"
+    )
     p.add_argument("--smoke", action="store_true", help=f"use {BASIC_MODEL_ID}")
     p.add_argument("--model", default=MODEL_ID)
     p.add_argument("--max-new-tokens", type=int, default=MAX_NEW_TOKENS)
-    p.add_argument("--sleep", type=float, default=SLEEP_S, help="seconds between Wikidata calls")
+    p.add_argument(
+        "--sleep", type=float, default=SLEEP_S, help="seconds between Wikidata calls"
+    )
     p.add_argument("--out-dir", type=Path, default=PHASE2_DIR)
-    p.add_argument("--cache-dir", type=Path, default=CACHE_DIR,
-                   help="QID/triple cache (point at Drive on Colab to survive disconnects)")
-    p.add_argument("--no-llm", action="store_true", help="test retrieval only, heuristic entities")
+    p.add_argument(
+        "--cache-dir",
+        type=Path,
+        default=CACHE_DIR,
+        help="QID/triple cache (point at Drive on Colab to survive disconnects)",
+    )
+    p.add_argument(
+        "--no-llm", action="store_true", help="test retrieval only, heuristic entities"
+    )
     args = p.parse_args()
     global NO_LLM
     NO_LLM = args.no_llm
@@ -408,19 +576,32 @@ def main() -> int:
     model_id = BASIC_MODEL_ID if args.smoke else args.model
 
     if args.preview:
-        preview(args.preview, model_id=model_id, max_new_tokens=args.max_new_tokens,
-                split=args.split, cache_dir=args.cache_dir)
+        preview(
+            args.preview,
+            model_id=model_id,
+            max_new_tokens=args.max_new_tokens,
+            split=args.split,
+            cache_dir=args.cache_dir,
+        )
         return 0
     if args.dry_run:
-        dry_run(args.dry_run, model_id=model_id, max_new_tokens=args.max_new_tokens,
-                sleep_s=args.sleep, out_dir=args.out_dir / "dry_run", cache_dir=args.cache_dir)
+        dry_run(
+            args.dry_run,
+            model_id=model_id,
+            max_new_tokens=args.max_new_tokens,
+            sleep_s=args.sleep,
+            out_dir=args.out_dir / "dry_run",
+            cache_dir=args.cache_dir,
+        )
         return 0
 
     test = load_split(TEST_PATH)
     if args.limit:
         test = test[: args.limit]
     # Never overwrite the official full-run file with a partial/smoke run
-    suffix = ("_smoke" if args.smoke else "") + (f"_limit{args.limit}" if args.limit else "")
+    suffix = ("_smoke" if args.smoke else "") + (
+        f"_limit{args.limit}" if args.limit else ""
+    )
     run_wikidata_rag(
         test,
         args.out_dir / f"wikidata_rag_results{suffix}.json",

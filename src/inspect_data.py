@@ -55,11 +55,24 @@ def counts(split: str) -> None:
 
 
 def main() -> int:
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--split", choices=SPLIT_NAMES, default=None, help="split to inspect (default: counts for all)")
-    p.add_argument("--index", type=int, default=None, help="print the record at this index")
-    p.add_argument("--sample", type=int, default=None, help="print the first N records compactly")
-    p.add_argument("--raw", action="store_true", help="with --index, print the raw JSON record")
+    p = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    p.add_argument(
+        "--split",
+        choices=SPLIT_NAMES,
+        default=None,
+        help="split to inspect (default: counts for all)",
+    )
+    p.add_argument(
+        "--index", type=int, default=None, help="print the record at this index"
+    )
+    p.add_argument(
+        "--sample", type=int, default=None, help="print the first N records compactly"
+    )
+    p.add_argument(
+        "--raw", action="store_true", help="with --index, print the raw JSON record"
+    )
     args = p.parse_args()
 
     if args.split is None:
@@ -72,7 +85,9 @@ def main() -> int:
     records = load_split(args.split)
     if args.index is not None:
         if not -len(records) <= args.index < len(records):
-            sys.exit(f"--index {args.index} out of range for {args.split} ({len(records)} records)")
+            sys.exit(
+                f"--index {args.index} out of range for {args.split} ({len(records)} records)"
+            )
         show_record(records[args.index], args.index, args.split, args.raw)
         return 0
     if args.sample is not None:

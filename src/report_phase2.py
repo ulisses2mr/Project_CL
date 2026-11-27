@@ -55,7 +55,9 @@ def metric_table(every: dict, matcher: str, title: str) -> str:
 def retrieval_table(records: list[dict]) -> str:
     buckets: dict[str, dict] = {}
     for r in records:
-        b = buckets.setdefault(r[TYPE_FIELD], {"n": 0, "failed": 0, "triples": 0, "ok_triples": 0, "ok": 0})
+        b = buckets.setdefault(
+            r[TYPE_FIELD], {"n": 0, "failed": 0, "triples": 0, "ok_triples": 0, "ok": 0}
+        )
         b["n"] += 1
         b["triples"] += r["num_triples"]
         if r["retrieval_failed"]:
@@ -79,11 +81,15 @@ def retrieval_table(records: list[dict]) -> str:
         failed = b["failed"] / b["n"] if b["n"] else 0.0
         mean_all = b["triples"] / b["n"] if b["n"] else 0.0
         mean_ok = b["ok_triples"] / b["ok"] if b["ok"] else 0.0
-        lines.append(f"| {name} | {b['n']} | {failed:.1%} | {mean_all:.1f} | {mean_ok:.1f} |")
+        lines.append(
+            f"| {name} | {b['n']} | {failed:.1%} | {mean_all:.1f} | {mean_ok:.1f} |"
+        )
     return "\n".join(lines)
 
 
-def phase1_deltas(records: list[dict], phase1: dict[str, list[dict]], matcher: str) -> str:
+def phase1_deltas(
+    records: list[dict], phase1: dict[str, list[dict]], matcher: str
+) -> str:
     """Phase 2 vs each Phase 1 setup, matched by record id."""
     base = {r[ID_FIELD]: r for r in records}
     lines = [
@@ -96,27 +102,46 @@ def phase1_deltas(records: list[dict], phase1: dict[str, list[dict]], matcher: s
         p1 = {r[ID_FIELD]: r for r in recs if r[ID_FIELD] in base}
         if not p1:
             continue
-        pair = [{"gold": base[i][ANSWER_FIELD], "type": base[i][TYPE_FIELD],
-                 "a": outcome(base[i], matcher), "b": outcome(r, matcher)}
-                for i, r in p1.items()]
+        pair = [
+            {
+                "gold": base[i][ANSWER_FIELD],
+                "type": base[i][TYPE_FIELD],
+                "a": outcome(base[i], matcher),
+                "b": outcome(r, matcher),
+            }
+            for i, r in p1.items()
+        ]
         for subset in ["Overall"] + sorted({p["type"] for p in pair}):
-            sel = pair if subset == "Overall" else [p for p in pair if p["type"] == subset]
+            sel = (
+                pair
+                if subset == "Overall"
+                else [p for p in pair if p["type"] == subset]
+            )
             n = len(sel)
             if not n:
                 continue
-            d_acc = sum(p["a"] == "correct" for p in sel) / n - sum(p["b"] == "correct" for p in sel) / n
+            d_acc = (
+                sum(p["a"] == "correct" for p in sel) / n
+                - sum(p["b"] == "correct" for p in sel) / n
+            )
             d_hall = (
                 sum(p["a"] == "hallucination" for p in sel) / n
                 - sum(p["b"] == "hallucination" for p in sel) / n
             )
             lines.append(f"| {setup} | {subset} | {d_acc:+.3f} | {d_hall:+.3f} |")
             rows += 1
-    return "\n".join(lines) if rows else "_No Phase 1 results yet — run `src/phase1_baseline.py` first._"
+    return (
+        "\n".join(lines)
+        if rows
+        else "_No Phase 1 results yet — run `src/phase1_baseline.py` first._"
+    )
 
 
 def _entity_summary(record: dict) -> str:
-    parts = [f"{m['name']} ({m['qid']}, {m['num_triples']} triples)"
-             for m in record.get("retrieved_entities", [])]
+    parts = [
+        f"{m['name']} ({m['qid']}, {m['num_triples']} triples)"
+        for m in record.get("retrieved_entities", [])
+    ]
     if record.get("unmatched_entities"):
         parts.append("unmatched: " + ", ".join(record["unmatched_entities"]))
     return "; ".join(parts) or "none"
@@ -137,31 +162,50 @@ def _example(index: int, record: dict, phase1_record: dict | None, note: str) ->
     return "\n".join(lines)
 
 
-def examples(records: list[dict], phase1: list[dict] | None, matcher: str, n: int) -> tuple[str, str]:
+def examples(
+    records: list[dict], phase1: list[dict] | None, matcher: str, n: int
+) -> tuple[str, str]:
     """Return (helped, not-helped) Markdown sections."""
     p1 = {r[ID_FIELD]: r for r in (phase1 or [])}
     rng = random.Random(RANDOM_SEED)
 
     if p1:
-        helped = [r for r in records
-                  if r[ID_FIELD] in p1
-                  and not r["retrieval_failed"]  # triples were actually injected
-                  and outcome(p1[r[ID_FIELD]], matcher) == "hallucination"
-                  and outcome(r, matcher) == "correct"]
-        failed = [r for r in records
-                  if r[ID_FIELD] in p1
-                  and outcome(r, matcher) == "hallucination"
-                  and (r["retrieval_failed"] or outcome(p1[r[ID_FIELD]], matcher) == "correct")]
+        helped = [
+            r
+            for r in records
+            if r[ID_FIELD] in p1
+            and not r["retrieval_failed"]  # triples were actually injected
+            and outcome(p1[r[ID_FIELD]], matcher) == "hallucination"
+            and outcome(r, matcher) == "correct"
+        ]
+        failed = [
+            r
+            for r in records
+            if r[ID_FIELD] in p1
+            and outcome(r, matcher) == "hallucination"
+            and (
+                r["retrieval_failed"] or outcome(p1[r[ID_FIELD]], matcher) == "correct"
+            )
+        ]
     else:
-        helped = [r for r in records if not r["retrieval_failed"] and outcome(r, matcher) == "correct"]
-        failed = [r for r in records if r["retrieval_failed"] and outcome(r, matcher) == "hallucination"]
+        helped = [
+            r
+            for r in records
+            if not r["retrieval_failed"] and outcome(r, matcher) == "correct"
+        ]
+        failed = [
+            r
+            for r in records
+            if r["retrieval_failed"] and outcome(r, matcher) == "hallucination"
+        ]
 
     def block(pool: list[dict], note_for) -> str:
         sample = rng.sample(pool, min(n, len(pool)))
         if not sample:
             return "_None found._"
         return "\n\n".join(
-            _example(i, r, p1.get(r[ID_FIELD]), note_for(r)) for i, r in enumerate(sample, 1)
+            _example(i, r, p1.get(r[ID_FIELD]), note_for(r))
+            for i, r in enumerate(sample, 1)
         )
 
     has_phase1 = bool(p1)
@@ -172,24 +216,36 @@ def examples(records: list[dict], phase1: list[dict] | None, matcher: str, n: in
         return "retrieval did not fail and the answer matched the gold"
 
     def note_failed(r: dict) -> str:
-        return "retrieval failed (0 triples)" if r["retrieval_failed"] else "retrieval did not prevent the hallucination"
+        return (
+            "retrieval failed (0 triples)"
+            if r["retrieval_failed"]
+            else "retrieval did not prevent the hallucination"
+        )
 
     return block(helped, note_helped), block(failed, note_failed)
 
 
 def main() -> int:
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     p.add_argument("--dir", type=Path, default=PHASE2_DIR)
     p.add_argument("--phase1-dir", type=Path, default=PHASE1_DIR)
     p.add_argument("--suffix", default="", help="e.g. _smoke or _limit20 for test runs")
     p.add_argument("--examples", type=int, default=5)
-    p.add_argument("--matcher", default="token_recall", choices=MATCHERS,
-                   help="matcher used to pick the example sets")
+    p.add_argument(
+        "--matcher",
+        default="token_recall",
+        choices=MATCHERS,
+        help="matcher used to pick the example sets",
+    )
     args = p.parse_args()
 
     path = args.dir / f"wikidata_rag_results{args.suffix}.json"
     if not path.exists():
-        sys.exit(f"Missing {path}. Run `uv run src/phase2_wikidata.py` first (Task 2.7).")
+        sys.exit(
+            f"Missing {path}. Run `uv run src/phase2_wikidata.py` first (Task 2.7)."
+        )
     records, _ = load_results(path)
     every = evaluate_all(records)
 
@@ -205,7 +261,9 @@ def main() -> int:
         if phase1
         else phase1_deltas(records, phase1, "token_recall")
     )
-    helped, failed = examples(records, phase1.get("zero_shot"), args.matcher, args.examples)
+    helped, failed = examples(
+        records, phase1.get("zero_shot"), args.matcher, args.examples
+    )
 
     parts = [
         "# Phase 2 — Wikidata RAG (Checkpoint 1)",
@@ -213,7 +271,9 @@ def main() -> int:
         "Accuracy + Hallucination + Abstention = 1. Phase 2 does not abstain, so an "
         "unanswerable 0-triple question is answered from parametric knowledge (Task 2.6 fallback).",
         metric_table(every, "substring", "Primary metric — strict substring match"),
-        metric_table(every, "token_recall", "Secondary metric — lenient token recall ≥ 0.5"),
+        metric_table(
+            every, "token_recall", "Secondary metric — lenient token recall ≥ 0.5"
+        ),
         "## Retrieval diagnostics (Task 2.8)",
         retrieval_table(records),
         f"- Mean matched entities per question: "
