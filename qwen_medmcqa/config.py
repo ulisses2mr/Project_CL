@@ -61,7 +61,7 @@ DATASET_ID = "openlifescienceai/medmcqa"
 ID_FIELD = "id"
 QUESTION_FIELD = "question"
 OPTION_FIELDS = ("opa", "opb", "opc", "opd")
-GOLD_FIELD = "cop"  # 0=A, 1=B, 2=C, 3=D  the answer  
+GOLD_FIELD = "cop"  # 0=A, 1=B, 2=C, 3=D  the answer
 SUBJECT_FIELD = "subject_name"
 TOPIC_FIELD = "topic_name"
 LETTERS = ("A", "B", "C", "D")

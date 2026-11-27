@@ -1,23 +1,41 @@
-"""Download MedMCQA and write the fixed dev / calibration / test splits.
+"""Download MedMCQA and build fixed dev / calibration / test splits.
 
+    # Default: 'validation', smaller dataset
     uv run qwen_medmcqa/prepare_data.py
-    uv run qwen_medmcqa/prepare_data.py --force --no-filter   # reproduce the old, unfiltered splits
 
-The MedMCQA `test` split hides its labels (``cop = -1``), so benchmarking uses
-the ``validation`` split (4,183 labelled questions).
+    # Combine 'train' and 'validation' into a proportional mix across all splits
+    uv run qwen_medmcqa/prepare_data.py --both-splits --force
 
-Before splitting, two cleaning steps are applied (in this order):
+    # Reproduce the legacy, unfiltered splits (keeps missing-context questions)
+    uv run qwen_medmcqa/prepare_data.py --force --no-filter
 
-1. Questions that point at something the text-only dataset does not contain
-   (typically an image: "This specific sign is seen in:") are removed, because
-   they cannot be answered from the text. The removed questions are written to
-   ``removed_unanswerable.json`` next to the splits so the filter can be
-   reviewed. Disable with ``--no-filter``.
-2. Repeated question strings are dropped, so a dev few-shot example can never be
-   the same question as a test item.
+Dataset Splits
+--------------
+Upstream Hugging Face splits (``medmcqa``):
+- ``train`` (182,822 labelled questions): Mock & online test series.
+- ``validation`` (4,183 labelled questions): NEET PG exam MCQs (default benchmark source).
+- ``test`` (6,150 unlabelled questions): AIIMS PG exam MCQs with hidden labels (``cop = -1``); unused.
 
-Splits are created once with RANDOM_SEED and then treated as fixed: the script
-refuses to overwrite them without ``--force``.
+Generated local splits (written to ``SPLITS_DIR``):
+- ``dev.json``: Few-shot / prompt development pool.
+- ``calibration.json``: Threshold tuning and confidence calibration set.
+- ``test.json``: Held-out evaluation benchmark.
+
+When ``--both-splits`` is passed, each upstream split is cleaned, deduplicated,
+and sliced independently before merging, preserving the exact ``train``/``validation``
+ratio inside ``dev``, ``calibration``, and ``test``.
+
+Cleaning & Reproducibility
+--------------------------
+1. Missing-context filter (disable with ``--no-filter``): Removes questions that
+   reference external visuals absent from this text-only dataset (e.g., "This
+   specific sign is seen in:"). Dropped records are saved to
+   ``removed_unanswerable.json`` for inspection.
+2. Deduplication: Drops repeated question strings within and across sources so
+   no question ever leaks between ``dev``, ``calibration``, and ``test``.
+3. Immutability: Splits are shuffled once using ``RANDOM_SEED`` and treated as
+   fixed; the script refuses to overwrite existing split files unless ``--force``
+   is passed.
 """
 
 from __future__ import annotations
@@ -38,7 +56,7 @@ from qwen_medmcqa.config import (  # noqa: E402  (config sets HF_HOME first)
     CALIB_FRAC,
     DATASET_ID,
     DATA_DIR,
-    GOLD_FIELD, # Answer
+    GOLD_FIELD,  # Answer
     OPTION_FIELDS,
     QUESTION_FIELD,
     RANDOM_SEED,
@@ -46,6 +64,7 @@ from qwen_medmcqa.config import (  # noqa: E402  (config sets HF_HOME first)
     SUBJECT_FIELD,
     TEST_FRAC,
 )
+
 SOURCE_SPLIT = "validation"
 SPLIT_NAMES = ("dev", "calibration", "test")
 REQUIRED_FIELDS = (QUESTION_FIELD, GOLD_FIELD, *OPTION_FIELDS)
@@ -104,6 +123,7 @@ def download_split(
     raw_path.write_text(json.dumps(records, ensure_ascii=False), encoding="utf-8")
     print(f"Raw copy written to {raw_path}")
     return records
+
 
 # ----------------------------------------------------------------------------
 # Cleaning
@@ -187,10 +207,12 @@ def make_splits(
                 f"[{source_name}] Removed {len(removed)} of {total} questions with missing context "
                 f"({len(removed) / total:.1%})."
             )
+            """
             for record in removed[:PREVIEW_REMOVED]:
                 print(
                     f"    - [{record.get(SUBJECT_FIELD, '?')}] {record[QUESTION_FIELD][:90]}"
                 )
+            """
         else:
             print(f"[{source_name}] Missing-context filter disabled (--no-filter).")
 
@@ -206,7 +228,9 @@ def make_splits(
 
         dropped = len(records) - len(unique)
         if dropped:
-            print(f"[{source_name}] Dropped {dropped} repeated question(s) to avoid leakage.")
+            print(
+                f"[{source_name}] Dropped {dropped} repeated question(s) to avoid leakage."
+            )
 
         # Shuffle and slice each source individually so proportions are preserved
         data = list(unique)
@@ -269,6 +293,7 @@ def make_splits(
     )
     return splits
 
+
 def load_split(path: Path) -> list[dict]:
     path = Path(path)
     if not path.exists():
@@ -304,6 +329,7 @@ def main() -> int:
 
     make_splits(sources, force=args.force, drop_unanswerable=not args.no_filter)
     return 0
+
 
 if __name__ == "__main__":
     raise SystemExit(main())

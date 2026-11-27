@@ -15,6 +15,10 @@ __pycache__/
 # Raw dataset (re-downloadable via src/prepare_data.py)
 data/raw/*.json
 
+# MedMCQA raw copy (re-downloadable via qwen_medmcqa/prepare_data.py)
+data/medmcqa/raw/
+data/medmcqa/splits/
+
 # Experiment outputs ARE committed — they are the Checkpoint 1 evidence.
 
 # OS noise
@@ -27,3 +31,6 @@ Thumbs.db
 
 # Interrupted-run checkpoints (resumable, deleted on completion)
 outputs/**/*.partial.jsonl
+
+# Phase 2 retrieval cache (regenerated on demand; machine-specific)
+outputs/**/cache/
