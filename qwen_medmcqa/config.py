@@ -30,6 +30,8 @@ RANDOM_SEED = 42
 MODELS = {
     "baseline_instruct": "Qwen/Qwen2.5-0.5B-Instruct",
     "med_post_trained": "Rumiii/Qwen2.5-0.5B-Med-Post-Trained-92k",
+    # Main model of the GraphRAG-Bench experiments, run on MedMCQA for comparison.
+    "llama_3b": "meta-llama/Llama-3.2-3B-Instruct",
 }
 DEFAULT_MODELS = tuple(MODELS)
 
@@ -76,15 +78,9 @@ TEST_PATH = SPLITS_DIR / "test.json"
 OUTPUT_DIR = ROOT / "outputs" / "qwen_medmcqa"
 PHASE1_DIR = OUTPUT_DIR / "phase1"
 PHASE2_DIR = OUTPUT_DIR / "phase2"
-CACHE_DIR = PHASE2_DIR / "cache"
+CORPUS_DIR = ROOT / "data" / "medcorpus"
 
 # ── Fixed split proportions (same policy as the original project) ────────────
 CALIB_FRAC = 0.10  # reserved for a future abstention threshold
 TEST_FRAC = 0.20  # held out until the final comparison
 FEW_SHOT_K = 3
-
-# ── Inference ─────────────────────────────────────────────────────────────────
-MAX_ENTITY_TOKENS = 64
-ENTITY_LIMIT = 5
-TRIPLE_PROMPT_CAP = 40
-WIKIDATA_SLEEP_S = 0.3

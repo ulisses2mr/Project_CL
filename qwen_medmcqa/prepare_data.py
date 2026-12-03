@@ -302,6 +302,14 @@ def load_split(path: Path) -> list[dict]:
     return data["records"] if isinstance(data, dict) else data
 
 
+def fixed_sample(records: list[dict], n: int | None, seed: int = RANDOM_SEED) -> list[dict]:
+    """The same n records for every phase and model (seeded), in split order."""
+    if not n or n >= len(records):
+        return records
+    keep = set(random.Random(seed).sample(range(len(records)), n))
+    return [r for i, r in enumerate(records) if i in keep]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter

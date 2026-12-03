@@ -6,22 +6,11 @@ in :mod:`qwen_medmcqa.models`, never here.
 
 from __future__ import annotations
 
-from qwen_medmcqa.config import (
-    ENTITY_LIMIT,
-    LETTERS,
-    OPTION_FIELDS,
-    QUESTION_FIELD,
-    TRIPLE_PROMPT_CAP,
-)
+from qwen_medmcqa.config import LETTERS, OPTION_FIELDS, QUESTION_FIELD
 
 MC_SYSTEM = (
     "You are a medical expert answering a multiple-choice exam question. "
     "Reply with exactly one letter — A, B, C or D — and nothing else."
-)
-
-ENTITY_SYSTEM = (
-    "You extract medical entities from text. Reply with a JSON array of strings "
-    "and nothing else — no prose, no markdown fences, no explanation."
 )
 
 
@@ -70,38 +59,3 @@ def build_few_shot_prompt(record: dict, examples: list[dict]) -> list[dict[str, 
         }
     )
     return messages
-
-
-def build_rag_prompt(record: dict, triples: list[str]) -> list[dict[str, str]]:
-    """Grounded prompt when triples exist, explicit no-context fallback otherwise."""
-    triples = [str(t).strip() for t in triples if str(t).strip()]
-    if triples:
-        shown = "\n".join(f"- {triple}" for triple in triples[:TRIPLE_PROMPT_CAP])
-        context = (
-            "Use the following knowledge triples, retrieved from Wikidata, to answer the "
-            "question. If they are insufficient, answer from your own medical knowledge.\n\n"
-            f"Knowledge triples:\n{shown}\n\n"
-        )
-    else:
-        context = (
-            "No relevant structured knowledge was retrieved for this question. "
-            "Answer from your own medical knowledge.\n\n"
-        )
-    user = f"{context}{format_question_block(record)}\n\n{_answer_instruction()}"
-    return [{"role": "system", "content": MC_SYSTEM}, {"role": "user", "content": user}]
-
-
-def build_entity_prompt(question: str) -> list[dict[str, str]]:
-    return [
-        {"role": "system", "content": ENTITY_SYSTEM},
-        {
-            "role": "user",
-            "content": (
-                "Extract the medical entities (drugs, diseases, genes, treatments, "
-                "biomarkers) from the question below. Use the exact names as they appear; "
-                'do not split drug combinations (keep "FOLFOX" as one entity). Return at '
-                f'most {ENTITY_LIMIT} entities as a JSON array, e.g. ["EGFR", "gefitinib"].\n\n'
-                f"Question: {question}\nEntities:"
-            ),
-        },
-    ]

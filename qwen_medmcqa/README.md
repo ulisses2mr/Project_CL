@@ -1,7 +1,6 @@
-# Qwen2.5-0.5B on MedMCQA — Phase 1 & Phase 2
+# MedMCQA — Phase 1 (zero/few-shot) & Phase 2 (RAG over textbooks + StatPearls)
 
-The original Llama 3.2 / GraphRAG-Bench code under `src/`, its splits and its
-outputs are untouched; this package writes only to `data/medmcqa/` and
+This package writes only to `data/medmcqa/`, `data/medcorpus/` and
 `outputs/qwen_medmcqa/`.
 
 ## Models
@@ -10,6 +9,7 @@ outputs are untouched; this package writes only to `data/medmcqa/` and
 | --- | --- | --- |
 | `baseline_instruct` | `Qwen/Qwen2.5-0.5B-Instruct` | Official Qwen instruct baseline |
 | `med_post_trained` | `Rumiii/Qwen2.5-0.5B-Med-Post-Trained-92k` | Community medical model (continued pre-training on ~92k PubMed abstracts, then SFT on UltraChat) |
+| `llama_3b` | `meta-llama/Llama-3.2-3B-Instruct` | Main model of the project; also writes the RAG retrieval queries |
 
 The medical model is an unpublished community upload and was trained from the
 **base** Qwen2.5-0.5B, not from the Instruct model — report it as such and back
@@ -61,51 +61,56 @@ uv run qwen_medmcqa/prepare_data.py
 # Offline unit tests (no model weights, no network)
 uv run qwen_medmcqa/tests/test_scoring.py
 uv run qwen_medmcqa/tests/test_data.py
-uv run qwen_medmcqa/tests/test_phase1.py
-uv run qwen_medmcqa/tests/test_phase2.py
 
-# Phase 1: zero-shot + few-shot, both models
-uv run qwen_medmcqa/phase1_baseline.py --preview 3        # prompts + predictions
-uv run qwen_medmcqa/phase1_baseline.py --limit 5          # smoke run
-uv run qwen_medmcqa/phase1_baseline.py                    # full test split
+# Phase 1: zero-shot + few-shot, 3 models, fixed sample of 2000 test questions
+python qwen_medmcqa/phase1_baseline.py --sample 2000
+python qwen_medmcqa/phase1_baseline.py --sample 2000 --model llama_3b --setup few_shot
 
-# One model / one setup only
-uv run qwen_medmcqa/phase1_baseline.py --model med_post_trained --setup zero_shot
-
-# Phase 2: Wikidata RAG, both models
-uv run qwen_medmcqa/phase2_wikidata.py --preview 3
-uv run qwen_medmcqa/phase2_wikidata.py --no-llm --limit 20  # retrieval only
-uv run qwen_medmcqa/phase2_wikidata.py --limit 5
-uv run qwen_medmcqa/phase2_wikidata.py
+# Phase 2: RAG (MedCPT over textbooks + StatPearls), 3 models
+python qwen_medmcqa/phase2_rag.py --index-only         # build the corpus index once
+python qwen_medmcqa/phase2_rag.py --sample 2000
 ```
 
-`uv run qwen_medmcqa/...` works too when the project `.venv` is the active
-environment. Runs write `_limitN` files for limited runs, so a smoke run never
-overwrites a full result. Interrupted runs resume from `.partial.jsonl`.
+On a Mac set `PYTORCH_ENABLE_MPS_FALLBACK=1` (``generate`` uses an op MPS lacks).
+Runs write `_limitN` files for limited runs, so a smoke run never overwrites a
+full result. Interrupted runs resume from `.partial.jsonl`.
+
+## Random option order
+
+Every question is scored with its 4 options in a seeded random order (the same
+for every model and setup, `models.option_order`) and the probabilities are
+mapped back to A–D. Small models that do not know the answer pick the first
+letter (Qwen Instruct answered "A" 91% of the time with the original order);
+with the shuffle that becomes a random option, so zero-shot vs few-shot vs RAG
+compares knowledge, not letter bias.
+
+## Phase 2: RAG over textbooks + StatPearls
+
+Corpus in `data/medcorpus/` (gitignored, 342,262 passages): the 18 MedRAG
+textbooks (125,847 passages) and StatPearls (9,654 NCBI articles split per
+section into <= 1000-character passages, non-clinical sections dropped).
+Per question: Llama 3B writes a 2–3 sentence rationale (once); question +
+rationale is the MedCPT query; top 32 by dense search are reranked by the MedCPT
+cross-encoder and the best 3 with a positive score are kept; the model answers
+with the passages + 3 kNN dev examples (most similar dev questions, test
+near-duplicates removed). Retrieval is shared: all models see the same passages.
 
 ## Outputs
 
 | File | Contents |
 | --- | --- |
-| `outputs/qwen_medmcqa/phase1/{model}_{zero_shot,few_shot}.json` | one record per test question + metrics |
-| `outputs/qwen_medmcqa/phase2/{model}_wikidata_rag.json` | same + `retrieved_entities`, `unmatched_entities`, `num_triples`, `retrieval_failed`, `retrieval_time_s` |
-
-Phase 2 reuses the model-agnostic `src/wikidata_client.py` (QID search, 1-hop /
-2-hop SPARQL, on-disk cache, 429/timeout handling). Entities are extracted from
-the **question plus its options**, because MedMCQA stems are often too terse to
-name an entity ("This specific sign is seen in:"); the answer prompt itself
-contains only the question, options and retrieved triples. The triple prompt is
-capped at 40 bullets, with an explicit no-context fallback when retrieval
-returns nothing. Cache files live in
-`outputs/qwen_medmcqa/phase2/cache/` (gitignored); delete them to force fresh
-lookups.
+| `outputs/qwen_medmcqa/phase1/{model}_{zero_shot,few_shot}_sample2000.json` | one record per question + metrics (`option_order`, `shown_prediction`) |
+| `outputs/qwen_medmcqa/phase2/{model}_rag_sample2000.json` | same + `passages`, `few_shot_ids` |
+| `outputs/qwen_medmcqa/phase2/{knn_examples,rationales_llama_3b,retrieval_medcpt_corpus}.jsonl` | shared kNN examples, Llama rationales, retrieved passages |
+| `outputs/qwen_medmcqa/summary.md` | results |
 
 ## Notes
 
 - Hardware: 0.5B runs on CPU in fp32 (~1 s/question for zero-shot on this
   machine, ~4 s for few-shot because prompts are longer); CUDA/MPS use fp16.
-- Few-shot sampling: 3 dev examples of the same `subject_name`, deterministic
+- Few-shot (Phase 1): 3 dev examples of the same `subject_name`, deterministic
   per question id, falling back to the whole dev split for small subjects.
+  Phase 2 uses kNN dev examples instead (see above).
 - MedMCQA `choice_type="multi"` questions still have exactly one gold option,
   so letter scoring applies unchanged.
 - Metrics: to define...
