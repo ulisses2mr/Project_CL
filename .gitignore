@@ -12,18 +12,22 @@ __pycache__/
 # Local Hugging Face cache (weights must not leave the project folder)
 .hf-cache/
 
-# Raw dataset (re-downloadable via src/prepare_data.py)
+# GraphRAG-Bench raw copy (re-downloadable; the fixed splits in data/splits/ are committed)
 data/raw/*.json
 
-# Experiment outputs ARE committed — they are the Checkpoint 1 evidence.
+# MedMCQA raw copy (re-downloadable via qwen_medmcqa/prepare_data.py)
+data/medmcqa/raw/
+data/medmcqa/splits/
+
+# Experiment outputs ARE committed.
 
 # OS noise
 .DS_Store
 Thumbs.db
 
-# Keep the tracked directory stubs
-!data/raw/.gitkeep
-!data/splits/.gitkeep
-
 # Interrupted-run checkpoints (resumable, deleted on completion)
 outputs/**/*.partial.jsonl
+
+# Phase 2 retrieval cache (regenerated on demand; machine-specific)
+outputs/**/cache/
+data/medcorpus/
