@@ -31,3 +31,4 @@ outputs/**/*.partial.jsonl
 # Phase 2 retrieval cache (regenerated on demand; machine-specific)
 outputs/**/cache/
 data/medcorpus/
+data/graphrag_bench_corpus/index/

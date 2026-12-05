@@ -9,6 +9,9 @@ datasets==2.21.0
 neo4j==5.23.0
 SPARQLWrapper==2.0.0
 scikit-learn==1.5.1
+scipy==1.17.1
+sentence-transformers==5.7.0  # graphrag_bench metrics (BioLORD, BGE, NLI cross-encoder)
+bert-score==0.3.12
 pandas==2.2.2
 tqdm==4.66.5
 python-dotenv==1.0.1
