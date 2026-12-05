@@ -20,7 +20,6 @@ exact test on correctness and Wilcoxon signed-rank test on veracity.
     python graphrag_bench/evaluate.py zs.json fs.json rag.json --markdown report.md
 """
 
-# ruff: noqa: E402
 from __future__ import annotations
 
 import argparse
@@ -82,9 +81,14 @@ def summarise(records: list[dict]) -> dict:
         "accuracy": (correct / n, *wilson(correct, n)),
         "hallucination_rate": (halluc / n, *wilson(halluc, n)),
         "abstention_rate": abst / n,
-        "accuracy_embedding_only": sum(1 for r in answered if r["correct_embedding_only"]) / n,
-        "contradiction_rate": sum(1 for r in answered if r["nli_contradiction"] >= 0.5) / n,
-        "unsupported_rate_answers": sum(1 for r in answered if r["unsupported_content"]) / n,
+        "accuracy_embedding_only": sum(
+            1 for r in answered if r["correct_embedding_only"]
+        )
+        / n,
+        "contradiction_rate": sum(1 for r in answered if r["nli_contradiction"] >= 0.5)
+        / n,
+        "unsupported_rate_answers": sum(1 for r in answered if r["unsupported_content"])
+        / n,
     }
     for field, _ in SUMMARY_FIELDS:
         out[field] = mean_ci([r[field] for r in answered])
@@ -95,9 +99,22 @@ def table(name: str, records: list[dict]) -> list[str]:
     groups = {"overall": records}
     for r in records:
         groups.setdefault(r.get("question_type", "?"), []).append(r)
-    head = ["Subset", "n", "Accuracy [95% CI]", "Hallucination", "Unsupported content", "Abstention", "Contradiction",
-            *[label for _, label in SUMMARY_FIELDS]]
-    lines = [f"### {name}", "", "| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
+    head = [
+        "Subset",
+        "n",
+        "Accuracy [95% CI]",
+        "Hallucination",
+        "Unsupported content",
+        "Abstention",
+        "Contradiction",
+        *[label for _, label in SUMMARY_FIELDS],
+    ]
+    lines = [
+        f"### {name}",
+        "",
+        "| " + " | ".join(head) + " |",
+        "|" + "---|" * len(head),
+    ]
     for g, rs in groups.items():
         s = summarise(rs)
         a = s["accuracy"]
@@ -105,7 +122,8 @@ def table(name: str, records: list[dict]) -> list[str]:
             f"| {g} | {s['n']} | {a[0]:.1%} [{a[1]:.1%}, {a[2]:.1%}] | {s['hallucination_rate'][0]:.1%} | "
             f"{s['unsupported_rate_answers']:.1%} | "
             f"{s['abstention_rate']:.1%} | {s['contradiction_rate']:.1%} | "
-            + " | ".join(s[f] for f, _ in SUMMARY_FIELDS) + " |"
+            + " | ".join(s[f] for f, _ in SUMMARY_FIELDS)
+            + " |"
         )
     return lines + [""]
 
@@ -113,9 +131,12 @@ def table(name: str, records: list[dict]) -> list[str]:
 def compare(names: list[str], scored: list[list[dict]]) -> list[str]:
     from scipy.stats import binomtest, wilcoxon
 
-    lines = ["### Paired comparisons (same questions)", "",
-             "| A → B | Δ accuracy | B right, A wrong | A right, B wrong | McNemar p | Δ veracity | Wilcoxon p |",
-             "|---|---|---|---|---|---|---|"]
+    lines = [
+        "### Paired comparisons (same questions)",
+        "",
+        "| A → B | Δ accuracy | B right, A wrong | A right, B wrong | McNemar p | Δ veracity | Wilcoxon p |",
+        "|---|---|---|---|---|---|---|",
+    ]
     maps = [{r["id"]: r for r in rs} for rs in scored]
     for i in range(len(names)):
         for j in range(i + 1, len(names)):
@@ -127,17 +148,27 @@ def compare(names: list[str], scored: list[list[dict]]) -> list[str]:
             va = np.array([x["veracity"] or 0.0 for x in a])
             vb = np.array([y["veracity"] or 0.0 for y in b])
             wp = wilcoxon(vb - va).pvalue if np.any(vb != va) else 1.0
-            lines.append(f"| {names[i]} → {names[j]} | {(up - dn) / len(ids):+.1%} | {up} | {dn} | {p:.4f} | "
-                         f"{(vb - va).mean():+.3f} | {wp:.4f} |")
+            lines.append(
+                f"| {names[i]} → {names[j]} | {(up - dn) / len(ids):+.1%} | {up} | {dn} | {p:.4f} | "
+                f"{(vb - va).mean():+.3f} | {wp:.4f} |"
+            )
     return lines + [""]
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("files", nargs="+", type=Path)
     parser.add_argument("--prediction-field", default="prediction")
-    parser.add_argument("--markdown", type=Path, default=None, help="also write the tables to this file")
-    parser.add_argument("--recompute", action="store_true", help="recompute features even if *_scored.json exists")
+    parser.add_argument(
+        "--markdown", type=Path, default=None, help="also write the tables to this file"
+    )
+    parser.add_argument(
+        "--recompute",
+        action="store_true",
+        help="recompute features even if *_scored.json exists",
+    )
     args = parser.parse_args()
 
     calib = load_calibration()
@@ -146,8 +177,13 @@ def main() -> int:
         out = path.with_name(path.stem + "_scored.json")
         # reuse the features of an earlier scoring run (same predictions) and only re-apply the decisions
         src = out if out.exists() and not args.recompute else path
-        records = score_records(load_records(src), prediction_field=args.prediction_field, calib=calib)
-        out.write_text(json.dumps({"records": records}, ensure_ascii=False, indent=1), encoding="utf-8")
+        records = score_records(
+            load_records(src), prediction_field=args.prediction_field, calib=calib
+        )
+        out.write_text(
+            json.dumps({"records": records}, ensure_ascii=False, indent=1),
+            encoding="utf-8",
+        )
         names.append(path.stem)
         scored.append(records)
         lines += table(path.stem, records)

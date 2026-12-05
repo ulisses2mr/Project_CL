@@ -24,7 +24,6 @@ Steps 1-3 run once and are shared: all models see exactly the same passages.
     python qwen_medmcqa/phase2_rag.py --sample 2000 --model llama_3b
 """
 
-# ruff: noqa: E402
 from __future__ import annotations
 
 import argparse
@@ -82,9 +81,14 @@ TEXTBOOK_DIR = CORPUS_DIR / "textbooks" / "chunk"
 STATPEARLS_DIR = CORPUS_DIR / "statpearls"
 STATPEARLS_CHUNKS = CORPUS_DIR / "statpearls_chunks.jsonl"
 SKIP_SECTIONS = {
-    "continuing education activity", "review questions", "references", "enhancing healthcare team outcomes",
-    "nursing, allied health, and interprofessional team interventions", "nursing, allied health, and interprofessional team monitoring",
-    "deterrence and patient education", "pearls and other issues",
+    "continuing education activity",
+    "review questions",
+    "references",
+    "enhancing healthcare team outcomes",
+    "nursing, allied health, and interprofessional team interventions",
+    "nursing, allied health, and interprofessional team monitoring",
+    "deterrence and patient education",
+    "pearls and other issues",
 }
 CHUNK_CHARS = 1000
 ARTICLE_MAX_LEN = 256
@@ -106,7 +110,10 @@ def _text(el) -> str:
 
 def build_statpearls_chunks() -> list[dict]:
     if STATPEARLS_CHUNKS.exists():
-        return [json.loads(line) for line in STATPEARLS_CHUNKS.read_text(encoding="utf-8").splitlines()]
+        return [
+            json.loads(line)
+            for line in STATPEARLS_CHUNKS.read_text(encoding="utf-8").splitlines()
+        ]
     chunks = []
     for path in tqdm(sorted(STATPEARLS_DIR.rglob("*.nxml")), desc="split StatPearls"):
         try:
@@ -124,23 +131,44 @@ def build_statpearls_chunks() -> list[dict]:
             for p in sec.findall("p"):
                 text = _text(p)
                 if buf and len(buf) + len(text) > CHUNK_CHARS:
-                    chunks.append({"id": f"{path.stem}_{len(chunks)}", "title": f"{title} -- {sec_title}", "content": buf})
+                    chunks.append(
+                        {
+                            "id": f"{path.stem}_{len(chunks)}",
+                            "title": f"{title} -- {sec_title}",
+                            "content": buf,
+                        }
+                    )
                     buf = ""
                 buf = f"{buf} {text}".strip()
             if buf:
-                chunks.append({"id": f"{path.stem}_{len(chunks)}", "title": f"{title} -- {sec_title}", "content": buf})
-    STATPEARLS_CHUNKS.write_text("".join(json.dumps(c, ensure_ascii=False) + "\n" for c in chunks), encoding="utf-8")
+                chunks.append(
+                    {
+                        "id": f"{path.stem}_{len(chunks)}",
+                        "title": f"{title} -- {sec_title}",
+                        "content": buf,
+                    }
+                )
+    STATPEARLS_CHUNKS.write_text(
+        "".join(json.dumps(c, ensure_ascii=False) + "\n" for c in chunks),
+        encoding="utf-8",
+    )
     return chunks
 
 
 def load_corpus() -> dict[str, list[dict]]:
     textbooks = []
     for path in sorted(TEXTBOOK_DIR.glob("*.jsonl")):
-        textbooks += [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        textbooks += [
+            json.loads(line)
+            for line in path.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
     return {"textbooks": textbooks, "statpearls": build_statpearls_chunks()}
 
 
-def build_index(corpus: dict[str, list[dict]], *, shard: int = 20000, batch_size: int = 64) -> None:
+def build_index(
+    corpus: dict[str, list[dict]], *, shard: int = 20000, batch_size: int = 64
+) -> None:
     """Article-encoder embeddings in shards of 20k passages (resumable)."""
     INDEX_DIR.mkdir(parents=True, exist_ok=True)
     for source, passages in corpus.items():
@@ -153,8 +181,14 @@ def build_index(corpus: dict[str, list[dict]], *, shard: int = 20000, batch_size
             out = None
             for b in tqdm(range(0, len(order), batch_size), desc=f"index {source} {s}"):
                 idx = order[b : b + batch_size]
-                emb = embed(ARTICLE_ENCODER, ([part[i]["title"] for i in idx], [part[i]["content"] for i in idx]),
-                            max_length=ARTICLE_MAX_LEN)
+                emb = embed(
+                    ARTICLE_ENCODER,
+                    (
+                        [part[i]["title"] for i in idx],
+                        [part[i]["content"] for i in idx],
+                    ),
+                    max_length=ARTICLE_MAX_LEN,
+                )
                 if out is None:
                     out = np.zeros((len(part), emb.shape[1]), dtype=np.float16)
                 out[idx] = emb.astype(np.float16)
@@ -170,11 +204,15 @@ class DenseIndex:
             mats += [np.load(p) for p in shards]
         self.device = pick_device()
         self.matrix = torch.from_numpy(np.concatenate(mats)).to(self.device)
-        assert len(self.matrix) == len(self.passages), "index and corpus are out of sync"
+        assert len(self.matrix) == len(self.passages), (
+            "index and corpus are out of sync"
+        )
 
     def search(self, queries: list[str], k: int = DENSE_K) -> list[list[int]]:
         q = embed(QUERY_ENCODER, (queries,), max_length=QUERY_MAX_LEN)
-        scores = torch.from_numpy(q).to(self.device, dtype=self.matrix.dtype) @ self.matrix.T
+        scores = (
+            torch.from_numpy(q).to(self.device, dtype=self.matrix.dtype) @ self.matrix.T
+        )
         return torch.topk(scores.float(), k, dim=1).indices.cpu().tolist()
 
     def text(self, i: int) -> str:
@@ -185,8 +223,16 @@ class DenseIndex:
 def rerank(index: DenseIndex, query: str, cand: list[int], keep: int) -> list[dict]:
     scores = cross_scores(query, [index.passages[i]["content"] for i in cand])
     ranked = sorted(zip(cand, scores), key=lambda x: -x[1])
-    return [{"idx": i, "id": index.passages[i]["id"], "title": index.passages[i]["title"], "ce": round(s, 3)}
-            for i, s in ranked[:keep] if s > 0]
+    return [
+        {
+            "idx": i,
+            "id": index.passages[i]["id"],
+            "title": index.passages[i]["title"],
+            "ce": round(s, 3),
+        }
+        for i, s in ranked[:keep]
+        if s > 0
+    ]
 
 
 # ----------------------------------------------------------------------------
@@ -195,8 +241,11 @@ def rerank(index: DenseIndex, query: str, cand: list[int], keep: int) -> list[di
 def rationale_messages(record: dict) -> list[dict[str, str]]:
     return [
         {"role": "system", "content": "You are a medical expert."},
-        {"role": "user", "content": f"{format_question_block(record)}\n\nBefore answering, explain in 2-3 "
-                                    "sentences the key medical facts needed to answer this question."},
+        {
+            "role": "user",
+            "content": f"{format_question_block(record)}\n\nBefore answering, explain in 2-3 "
+            "sentences the key medical facts needed to answer this question.",
+        },
     ]
 
 
@@ -208,7 +257,9 @@ def rationales(test: list[dict], *, batch: int = 8) -> dict[str, str]:
     with open(RATIONALE_STORE, "a", encoding="utf-8") as fout:
         for start in tqdm(range(0, len(todo), batch), desc="rationales (llama_3b)"):
             chunk = todo[start : start + batch]
-            texts = generate_batch([rationale_messages(r) for r in chunk], model_id, max_new_tokens=128)
+            texts = generate_batch(
+                [rationale_messages(r) for r in chunk], model_id, max_new_tokens=128
+            )
             for r, t in zip(chunk, texts):
                 store[r[ID_FIELD]] = {ID_FIELD: r[ID_FIELD], "rationale": t}
                 fout.write(json.dumps(store[r[ID_FIELD]], ensure_ascii=False) + "\n")
@@ -219,7 +270,9 @@ def rationales(test: list[dict], *, batch: int = 8) -> dict[str, str]:
     return {k: v["rationale"] for k, v in store.items()}
 
 
-def retrieve(test: list[dict], index: DenseIndex, rats: dict[str, str]) -> dict[str, dict]:
+def retrieve(
+    test: list[dict], index: DenseIndex, rats: dict[str, str]
+) -> dict[str, dict]:
     store = load_jsonl(RETRIEVAL_STORE)
     todo = [r for r in test if r[ID_FIELD] not in store]
     with open(RETRIEVAL_STORE, "a", encoding="utf-8") as fout:
@@ -227,7 +280,11 @@ def retrieve(test: list[dict], index: DenseIndex, rats: dict[str, str]) -> dict[
             chunk = todo[start : start + 32]
             queries = [f"{r[QUESTION_FIELD]} {rats[r[ID_FIELD]]}" for r in chunk]
             for r, q, cand in zip(chunk, queries, index.search(queries)):
-                row = {ID_FIELD: r[ID_FIELD], "query": q, "passages": rerank(index, q, cand, KEEP)}
+                row = {
+                    ID_FIELD: r[ID_FIELD],
+                    "query": q,
+                    "passages": rerank(index, q, cand, KEEP),
+                }
                 store[r[ID_FIELD]] = row
                 fout.write(json.dumps(row, ensure_ascii=False) + "\n")
             fout.flush()
@@ -239,20 +296,32 @@ def score(test, out_path: Path, *, model_id: str, examples, retrieval, index) ->
     partial = out_path.with_suffix(".partial.jsonl")
     done = load_jsonl(partial)
     with open(partial, "a", encoding="utf-8") as fout:
-        for record in tqdm([r for r in test if r[ID_FIELD] not in done], desc=f"{model_slug(model_id)} {SETUP}"):
+        for record in tqdm(
+            [r for r in test if r[ID_FIELD] not in done],
+            desc=f"{model_slug(model_id)} {SETUP}",
+        ):
             kept = retrieval[record[ID_FIELD]]["passages"]
             ctx = context_block([index.text(p["idx"]) for p in kept])
             shots = examples[record[ID_FIELD]]
             t0 = time.perf_counter()
-            scores = score_in_random_order(record, lambda shown: build_knn_prompt(shown, shots, context=ctx), model_id)
+            scores = score_in_random_order(
+                record,
+                lambda shown: build_knn_prompt(shown, shots, context=ctx),
+                model_id,
+            )
             out = build_record(
-                record, scores_only(scores), setup=SETUP, model_id=model_id,
+                record,
+                scores_only(scores),
+                setup=SETUP,
+                model_id=model_id,
                 inference_time_s=time.perf_counter() - t0,
                 extra={
                     "option_order": scores["option_order"],
                     "shown_prediction": scores["shown_prediction"],
                     "few_shot_ids": [e[ID_FIELD] for e in shots],
-                    "passages": [{k: p[k] for k in ("id", "title", "ce")} for p in kept],
+                    "passages": [
+                        {k: p[k] for k in ("id", "title", "ce")} for p in kept
+                    ],
                     "num_passages": len(kept),
                 },
             )
@@ -273,10 +342,17 @@ def scores_only(scores: dict) -> dict:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--model", choices=(*DEFAULT_MODELS, "all"), default="all")
     parser.add_argument("--sample", type=int, default=2000)
-    parser.add_argument("--limit", type=int, default=None, help="only the first N questions of the sample")
+    parser.add_argument(
+        "--limit",
+        type=int,
+        default=None,
+        help="only the first N questions of the sample",
+    )
     parser.add_argument("--index-only", action="store_true")
     args = parser.parse_args()
 
@@ -295,8 +371,14 @@ def main() -> int:
 
     for name in DEFAULT_MODELS if args.model == "all" else [args.model]:
         model_id = resolve_model(name)
-        score(test, PHASE2_DIR / f"{model_slug(model_id)}_{SETUP}{suffix}.json",
-              model_id=model_id, examples=examples, retrieval=retrieval, index=index)
+        score(
+            test,
+            PHASE2_DIR / f"{model_slug(model_id)}_{SETUP}{suffix}.json",
+            model_id=model_id,
+            examples=examples,
+            retrieval=retrieval,
+            index=index,
+        )
     return 0
 
 

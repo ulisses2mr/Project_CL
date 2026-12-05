@@ -76,7 +76,7 @@ FEATURES = (
 _ABSTAIN_RE = re.compile(
     r"\b(i (do not|don't|cannot|can't) (know|answer|determine|say)|not enough information|"
     r"insufficient information|unable to (answer|determine)|no (relevant )?information)\b",
-    re.I,
+    re.IGNORECASE,
 )
 _SENT_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9(\"'])")
 # independent clauses (";") are separate claims; subordinate clauses ("which ...")
@@ -113,7 +113,11 @@ def evidence_items(record: dict) -> list[str]:
 
 
 def is_abstention(prediction) -> bool:
-    return prediction is None or not str(prediction).strip() or bool(_ABSTAIN_RE.search(str(prediction)))
+    return (
+        prediction is None
+        or not str(prediction).strip()
+        or bool(_ABSTAIN_RE.search(str(prediction)))
+    )
 
 
 # ----------------------------------------------------------------------------
@@ -153,7 +157,10 @@ def _bertscorer():
         from bert_score import BERTScorer
 
         _MODELS["bertscore"] = BERTScorer(
-            model_type=BERTSCORE_MODEL, lang="en", rescale_with_baseline=True, device=_device()
+            model_type=BERTSCORE_MODEL,
+            lang="en",
+            rescale_with_baseline=True,
+            device=_device(),
         )
     return _MODELS["bertscore"]
 
@@ -174,15 +181,26 @@ def embed(name: str, texts: list[str], batch_size: int = 32) -> np.ndarray:
     if not texts:
         return np.zeros((0, 1), dtype=np.float32)
     return np.asarray(
-        _embedder(name).encode(texts, batch_size=batch_size, normalize_embeddings=True, show_progress_bar=False),
+        _embedder(name).encode(
+            texts,
+            batch_size=batch_size,
+            normalize_embeddings=True,
+            show_progress_bar=False,
+        ),
         dtype=np.float32,
     )
 
 
-def nli_probs(premises: list[str], hypotheses: list[str], batch_size: int = 8) -> dict[str, np.ndarray]:
+def nli_probs(
+    premises: list[str], hypotheses: list[str], batch_size: int = 8
+) -> dict[str, np.ndarray]:
     model, labels = _nli()
-    probs = model.predict(list(zip(premises, hypotheses)), apply_softmax=True, batch_size=batch_size,
-                          show_progress_bar=False)
+    probs = model.predict(
+        list(zip(premises, hypotheses)),
+        apply_softmax=True,
+        batch_size=batch_size,
+        show_progress_bar=False,
+    )
     probs = np.asarray(probs).reshape(len(premises), -1)
     return {name: probs[:, idx] for name, idx in labels.items()}
 
@@ -190,13 +208,19 @@ def nli_probs(premises: list[str], hypotheses: list[str], batch_size: int = 8) -
 # ----------------------------------------------------------------------------
 # Feature computation
 # ----------------------------------------------------------------------------
-def compute_features(predictions: list[str], records: list[dict], *, claim_threshold: float | None = None) -> list[dict]:
+def compute_features(
+    predictions: list[str], records: list[dict], *, claim_threshold: float | None = None
+) -> list[dict]:
     """All veracity features for each (prediction, gold record) pair.
 
     Abstentions get ``abstained=True`` and no features (they are neither
     correct nor hallucinated).
     """
-    claim_threshold = claim_threshold if claim_threshold is not None else _calibrated_claim_threshold()
+    claim_threshold = (
+        claim_threshold
+        if claim_threshold is not None
+        else _calibrated_claim_threshold()
+    )
     out = [{"abstained": is_abstention(p)} for p in predictions]
     idx = [i for i, o in enumerate(out) if not o["abstained"]]
     if not idx:
@@ -214,13 +238,22 @@ def compute_features(predictions: list[str], records: list[dict], *, claim_thres
     # BERTScore
     P, R, F = _bertscorer().score(preds, golds, batch_size=8)
     for k, i in enumerate(idx):
-        out[i].update(bertscore_p=float(P[k]), bertscore_r=float(R[k]), bertscore_f1=float(F[k]))
+        out[i].update(
+            bertscore_p=float(P[k]), bertscore_r=float(R[k]), bertscore_f1=float(F[k])
+        )
 
     # Claim-level support / coverage with BioLORD
     pred_sents = [split_sentences(p) for p in preds]
     ref_sents = [split_sentences(g) + e for g, e in zip(golds, evid)]
     key_facts = [e or split_sentences(g) for g, e in zip(golds, evid)]
-    flat = sorted({s for group in (pred_sents, ref_sents, key_facts) for sents in group for s in sents})
+    flat = sorted(
+        {
+            s
+            for group in (pred_sents, ref_sents, key_facts)
+            for sents in group
+            for s in sents
+        }
+    )
     pos = {s: j for j, s in enumerate(flat)}
     emb = embed("biolord", flat)
     for k, i in enumerate(idx):
@@ -245,7 +278,9 @@ def compute_features(predictions: list[str], records: list[dict], *, claim_thres
         out[i].update(
             nli_entails_gold=float(fwd["entailment"][k]),
             nli_supported=float(bwd["entailment"][k]),
-            nli_contradiction=float(max(fwd["contradiction"][k], bwd["contradiction"][k])),
+            nli_contradiction=float(
+                max(fwd["contradiction"][k], bwd["contradiction"][k])
+            ),
         )
 
     # Claim-level NLI: is each claim of the answer entailed by the reference?
@@ -254,10 +289,13 @@ def compute_features(predictions: list[str], records: list[dict], *, claim_thres
     ent = nli_probs([a for a, _ in pairs], [b for _, b in pairs])["entailment"]
     pos = 0
     for k, i in enumerate(idx):
-        e = ent[pos:pos + len(claims[k])]
+        e = ent[pos : pos + len(claims[k])]
         pos += len(claims[k])
-        out[i].update(nli_claim_min=float(e.min()), nli_claim_mean=float(e.mean()),
-                      nli_claim_scores=[round(float(x), 4) for x in e])
+        out[i].update(
+            nli_claim_min=float(e.min()),
+            nli_claim_mean=float(e.mean()),
+            nli_claim_scores=[round(float(x), 4) for x in e],
+        )
     return out
 
 
@@ -275,7 +313,9 @@ def _calibrated_claim_threshold() -> float:
 
 def _logit(features: dict, head: dict) -> float:
     z = head["intercept"]
-    for name, mean, scale, coef in zip(head["features"], head["mean"], head["scale"], head["coef"]):
+    for name, mean, scale, coef in zip(
+        head["features"], head["mean"], head["scale"], head["coef"]
+    ):
         z += coef * (features[name] - mean) / scale
     return 1.0 / (1.0 + math.exp(-z))
 
@@ -287,7 +327,12 @@ def veracity(features: dict, calib: dict) -> float | None:
     return _logit(features, calib["correctness"])
 
 
-def score_records(records: list[dict], *, prediction_field: str = "prediction", calib: dict | None = None) -> list[dict]:
+def score_records(
+    records: list[dict],
+    *,
+    prediction_field: str = "prediction",
+    calib: dict | None = None,
+) -> list[dict]:
     """Add the features and the two decisions to each record.
 
     - ``veracity`` / ``correct``: the answer states the gold fact and does not
@@ -299,20 +344,46 @@ def score_records(records: list[dict], *, prediction_field: str = "prediction", 
     """
     calib = calib or load_calibration()
     if calib is None:
-        raise FileNotFoundError(f"run graphrag_bench/calibrate.py first ({CALIBRATION_PATH})")
-    if all("abstained" in r and (r["abstained"] or all(f in r for f in FEATURES)) for r in records):  # reuse features
-        feats = [{"abstained": r["abstained"], **({} if r["abstained"] else {f: r[f] for f in FEATURES})} for r in records]
+        raise FileNotFoundError(
+            f"run graphrag_bench/calibrate.py first ({CALIBRATION_PATH})"
+        )
+    if all(
+        "abstained" in r and (r["abstained"] or all(f in r for f in FEATURES))
+        for r in records
+    ):  # reuse features
+        feats = [
+            {
+                "abstained": r["abstained"],
+                **({} if r["abstained"] else {f: r[f] for f in FEATURES}),
+            }
+            for r in records
+        ]
     else:
-        feats = compute_features([r.get(prediction_field) for r in records], records,
-                                 claim_threshold=calib["claim_threshold"])
+        feats = compute_features(
+            [r.get(prediction_field) for r in records],
+            records,
+            claim_threshold=calib["claim_threshold"],
+        )
     sup = calib["support"]
     out = []
     for record, f in zip(records, feats):
         v = veracity(f, calib)
         answered = v is not None
         correct = v >= calib["correctness"]["threshold"] if answered else None
-        out.append({**record, **f, "veracity": v, "correct": correct,
-                    "hallucinated": (not correct) if answered else None,
-                    "unsupported_content": f[sup["feature"]] < sup["threshold"] if answered else None,
-                    "correct_embedding_only": f["sim_biolord"] >= calib["embedding_threshold"] if answered else None})
+        out.append(
+            {
+                **record,
+                **f,
+                "veracity": v,
+                "correct": correct,
+                "hallucinated": (not correct) if answered else None,
+                "unsupported_content": f[sup["feature"]] < sup["threshold"]
+                if answered
+                else None,
+                "correct_embedding_only": f["sim_biolord"]
+                >= calib["embedding_threshold"]
+                if answered
+                else None,
+            }
+        )
     return out
