@@ -19,10 +19,10 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-import torch  # noqa: E402
+import torch
 
-from qwen_medmcqa import models  # noqa: E402
-from qwen_medmcqa.scoring import (  # noqa: E402
+from qwen_medmcqa import models
+from qwen_medmcqa.scoring import (
     build_record,
     evaluate,
     format_metrics,

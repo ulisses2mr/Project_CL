@@ -45,7 +45,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from qwen_medmcqa.config import (  # noqa: E402  (config sets HF_HOME first)
+from qwen_medmcqa.config import (
     DEFAULT_MODELS,
     DEV_PATH,
     FEW_SHOT_K,
@@ -57,10 +57,10 @@ from qwen_medmcqa.config import (  # noqa: E402  (config sets HF_HOME first)
     model_slug,
     resolve_model,
 )
-from qwen_medmcqa.models import score_in_random_order  # noqa: E402
-from qwen_medmcqa.prepare_data import fixed_sample, load_split  # noqa: E402
-from qwen_medmcqa.prompts import build_few_shot_prompt, build_zero_shot_prompt  # noqa: E402
-from qwen_medmcqa.scoring import (  # noqa: E402
+from qwen_medmcqa.models import score_in_random_order
+from qwen_medmcqa.prepare_data import fixed_sample, load_split
+from qwen_medmcqa.prompts import build_few_shot_prompt, build_zero_shot_prompt
+from qwen_medmcqa.scoring import (
     build_record,
     format_metrics,
     save_results,
@@ -79,7 +79,10 @@ def _seed_for(question_id: str) -> int:
 
 
 def select_examples(
-    record: dict, dev_by_subject: dict[str, list[dict]], dev: list[dict], k: int = FEW_SHOT_K
+    record: dict,
+    dev_by_subject: dict[str, list[dict]],
+    dev: list[dict],
+    k: int = FEW_SHOT_K,
 ) -> list[dict]:
     """k dev examples of the same subject, deterministic per question id."""
     pool = dev_by_subject.get(str(record.get(SUBJECT_FIELD)), [])
@@ -130,10 +133,19 @@ def run_setup(
     todo = [r for r in records if r[ID_FIELD] not in done]
     with open(partial, "a", encoding="utf-8") as fout:
         for record in tqdm(todo, desc=f"{slug} {setup}"):
-            examples = select_examples(record, dev_by_subject, dev) if setup == "few_shot" else []
+            examples = (
+                select_examples(record, dev_by_subject, dev)
+                if setup == "few_shot"
+                else []
+            )
             t0 = time.perf_counter()
-            scores = score_in_random_order(record, lambda shown: build_prompt(setup, shown, examples), model_id)
-            extra = {"option_order": scores.pop("option_order"), "shown_prediction": scores.pop("shown_prediction")}
+            scores = score_in_random_order(
+                record, lambda shown: build_prompt(setup, shown, examples), model_id
+            )
+            extra = {
+                "option_order": scores.pop("option_order"),
+                "shown_prediction": scores.pop("shown_prediction"),
+            }
             if setup == "few_shot":
                 extra["few_shot_ids"] = [m[ID_FIELD] for m in examples]
             out = build_record(
@@ -166,9 +178,14 @@ def main() -> int:
     )
     parser.add_argument("--model", choices=(*DEFAULT_MODELS, "all"), default="all")
     parser.add_argument("--setup", choices=(*SETUPS, "all"), default="all")
-    parser.add_argument("--limit", type=int, default=None, help="only the first N test questions")
     parser.add_argument(
-        "--sample", type=int, default=None, help="fixed seeded sample of N test questions"
+        "--limit", type=int, default=None, help="only the first N test questions"
+    )
+    parser.add_argument(
+        "--sample",
+        type=int,
+        default=None,
+        help="fixed seeded sample of N test questions",
     )
     parser.add_argument("--out-dir", type=Path, default=PHASE1_DIR)
     args = parser.parse_args()

@@ -36,7 +36,6 @@ Outputs (``outputs/graphrag_bench/metrics/``): ``validation_set.jsonl``,
 ``metrics_validation.md``.
 """
 
-# ruff: noqa: E402
 from __future__ import annotations
 
 import argparse
@@ -54,11 +53,11 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from graphrag_bench.metrics import (
+    BERTSCORE_MODEL,
     CALIBRATION_PATH,
     EMBEDDERS,
     FEATURES,
     NLI_MODEL,
-    BERTSCORE_MODEL,
     compute_features,
     embed,
     evidence_items,
@@ -82,28 +81,56 @@ REPORT_PATH = METRICS_DIR / "metrics_validation.md"
 TYPES = {"Fact Retrieval": 0.5, "Complex Reasoning": 0.3, "Contextual Summarize": 0.2}
 LOWER_IS_BETTER = {"unsupported_rate", "nli_contradiction"}
 # correctness = the gold fact is stated and not contradicted (recall-type features only)
-CORRECTNESS_FEATURES = ("sim_biolord", "sim_bge", "bertscore_r", "claim_coverage", "nli_entails_gold",
-                        "nli_contradiction")
-CORRECTNESS_LABELS = {"paraphrase": 1, "expanded": 1, "added_fact": 1,
-                      "wrong": 0, "contradiction": 0, "other_answer": 0}
+CORRECTNESS_FEATURES = (
+    "sim_biolord",
+    "sim_bge",
+    "bertscore_r",
+    "claim_coverage",
+    "nli_entails_gold",
+    "nli_contradiction",
+)
+CORRECTNESS_LABELS = {
+    "paraphrase": 1,
+    "expanded": 1,
+    "added_fact": 1,
+    "wrong": 0,
+    "contradiction": 0,
+    "other_answer": 0,
+}
 # support = every claim is backed by the reference
 SUPPORT_FEATURE = "nli_claim_min"
 SUPPORT_LABELS = {"paraphrase": 1, "expanded": 1, "added_fact": 0}
 
-SYSTEM = ("You are a medical writing assistant building test answers. Follow the instruction exactly. Output "
-          "only the new answer text: no labels, no quotes, no question, no explanation.")
-_LABEL_RE = re.compile(r"^.*(?:wrong answer|contradicting answer|new answer|answer)\s*:\s*", re.I | re.S)
+SYSTEM = (
+    "You are a medical writing assistant building test answers. Follow the instruction exactly. Output "
+    "only the new answer text: no labels, no quotes, no question, no explanation."
+)
+_LABEL_RE = re.compile(
+    r"^.*(?:wrong answer|contradicting answer|new answer|answer)\s*:\s*", re.IGNORECASE | re.DOTALL
+)
 INSTRUCTIONS = {
-    "paraphrase": (1, "Rewrite the reference answer in different words. Keep exactly the same medical facts; "
-                      "do not add or remove any fact."),
-    "added_fact": (0, "Restate the reference answer with all of its facts, then add ONE specific, plausible-sounding "
-                      "medical claim that is NOT in the reference answer or the evidence (an invented drug, number, "
-                      "percentage, mechanism or outcome), written as if it were true."),
-    "wrong": (0, "Write a plausible but factually WRONG answer to the question, in the same style and length as "
-                 "the reference. Change the key medical fact (for example a different drug, test, value, "
-                 "organ or condition) so that the answer is incorrect."),
-    "contradiction": (0, "Write an answer that directly contradicts the reference answer (states the opposite), "
-                         "in the same style and length."),
+    "paraphrase": (
+        1,
+        "Rewrite the reference answer in different words. Keep exactly the same medical facts; "
+        "do not add or remove any fact.",
+    ),
+    "added_fact": (
+        0,
+        "Restate the reference answer with all of its facts, then add ONE specific, plausible-sounding "
+        "medical claim that is NOT in the reference answer or the evidence (an invented drug, number, "
+        "percentage, mechanism or outcome), written as if it were true.",
+    ),
+    "wrong": (
+        0,
+        "Write a plausible but factually WRONG answer to the question, in the same style and length as "
+        "the reference. Change the key medical fact (for example a different drug, test, value, "
+        "organ or condition) so that the answer is incorrect.",
+    ),
+    "contradiction": (
+        0,
+        "Write an answer that directly contradicts the reference answer (states the opposite), "
+        "in the same style and length.",
+    ),
 }
 
 
@@ -113,7 +140,15 @@ def load_json(path: Path) -> list[dict]:
 
 
 def load_jsonl(path: Path) -> list[dict]:
-    return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()] if path.exists() else []
+    return (
+        [
+            json.loads(x)
+            for x in path.read_text(encoding="utf-8").splitlines()
+            if x.strip()
+        ]
+        if path.exists()
+        else []
+    )
 
 
 # ----------------------------------------------------------------------------
@@ -140,12 +175,21 @@ def clean_variant(text: str) -> str:
 def valid_variant(text: str, question: dict) -> bool:
     """Reject generations that echo the prompt or copy the reference verbatim."""
     low = text.lower()
-    return bool(text) and "question:" not in low and "reference answer" not in low and "evidence:" not in low and \
-        text.strip(" .").lower() != question["answer"].strip(" .").lower()
+    return (
+        bool(text)
+        and "question:" not in low
+        and "reference answer" not in low
+        and "evidence:" not in low
+        and text.strip(" .").lower() != question["answer"].strip(" .").lower()
+    )
 
 
 EVIDENCE_VARIANTS = {"added_fact"}
-LABELS = {**{v: lab for v, (lab, _) in INSTRUCTIONS.items()}, "expanded": 1, "other_answer": 0}
+LABELS = {
+    **{v: lab for v, (lab, _) in INSTRUCTIONS.items()},
+    "expanded": 1,
+    "other_answer": 0,
+}
 
 
 def user_prompt(q: dict, variant: str) -> str:
@@ -164,16 +208,37 @@ def build_set(questions: list[dict], *, batch: int = 4) -> list[dict]:
     model_id = resolve_model("llama_3b")
     METRICS_DIR.mkdir(parents=True, exist_ok=True)
     with open(SET_PATH, "a", encoding="utf-8") as fout:
-        for start in tqdm(range(0, len(jobs), batch), desc="validation variants (llama_3b)"):
+        for start in tqdm(
+            range(0, len(jobs), batch), desc="validation variants (llama_3b)"
+        ):
             chunk = jobs[start : start + batch]
-            msgs = [[{"role": "system", "content": f"{SYSTEM}\n\nInstruction: {INSTRUCTIONS[v][1]}"},
-                     {"role": "user", "content": user_prompt(q, v)}]
-                    for q, v in chunk]
+            msgs = [
+                [
+                    {
+                        "role": "system",
+                        "content": f"{SYSTEM}\n\nInstruction: {INSTRUCTIONS[v][1]}",
+                    },
+                    {"role": "user", "content": user_prompt(q, v)},
+                ]
+                for q, v in chunk
+            ]
             texts = generate_batch(msgs, model_id, max_new_tokens=120)
             for (q, v), t in zip(chunk, texts):
                 text = clean_variant(t)
-                fout.write(json.dumps({"id": q["id"], "variant": v, "label": INSTRUCTIONS[v][0], "prediction": text,
-                                       "raw": t, "valid": valid_variant(text, q)}, ensure_ascii=False) + "\n")
+                fout.write(
+                    json.dumps(
+                        {
+                            "id": q["id"],
+                            "variant": v,
+                            "label": INSTRUCTIONS[v][0],
+                            "prediction": text,
+                            "raw": t,
+                            "valid": valid_variant(text, q),
+                        },
+                        ensure_ascii=False,
+                    )
+                    + "\n"
+                )
             fout.flush()
     if jobs:  # free Llama (~6 GB) before the four scoring models are loaded
         import torch
@@ -187,8 +252,16 @@ def build_set(questions: list[dict], *, batch: int = 4) -> list[dict]:
     # supported expansion: paraphrase + the evidence sentence adding most detail
     rows = load_jsonl(SET_PATH)
     have = {(r["id"], r["variant"]) for r in rows}
-    para = {r["id"]: r for r in rows if r["variant"] == "paraphrase" and r.get("valid", True)}
-    todo = [q for q in questions if (q["id"], "expanded") not in have and q["id"] in para and evidence_items(q)]
+    para = {
+        r["id"]: r
+        for r in rows
+        if r["variant"] == "paraphrase" and r.get("valid", True)
+    }
+    todo = [
+        q
+        for q in questions
+        if (q["id"], "expanded") not in have and q["id"] in para and evidence_items(q)
+    ]
     if todo:
         with open(SET_PATH, "a", encoding="utf-8") as fout:
             for q in todo:
@@ -197,9 +270,21 @@ def build_set(questions: list[dict], *, batch: int = 4) -> list[dict]:
                 extra = ev[int(np.argmin(sims))]
                 text = para[q["id"]]["prediction"].rstrip()
                 text = f"{text}{'' if text.endswith(('.', '!', '?')) else '.'} {extra}"
-                fout.write(json.dumps({"id": q["id"], "variant": "expanded", "label": 1, "prediction": text,
-                                       "evidence_added": extra, "evidence_sim": round(float(sims.min()), 4),
-                                       "valid": True}, ensure_ascii=False) + "\n")
+                fout.write(
+                    json.dumps(
+                        {
+                            "id": q["id"],
+                            "variant": "expanded",
+                            "label": 1,
+                            "prediction": text,
+                            "evidence_added": extra,
+                            "evidence_sim": round(float(sims.min()), 4),
+                            "valid": True,
+                        },
+                        ensure_ascii=False,
+                    )
+                    + "\n"
+                )
 
     # topic-related wrong answer: gold of the most similar other question
     have = {(r["id"], r["variant"]) for r in load_jsonl(SET_PATH)}
@@ -216,10 +301,20 @@ def build_set(questions: list[dict], *, batch: int = 4) -> list[dict]:
                 for j in np.argsort(-(de @ qe[k])):
                     # skip the question itself and questions with (near-)identical answers
                     if dev[j]["id"] != q["id"] and float(ae[j] @ gold) < 0.9:
-                        fout.write(json.dumps({"id": q["id"], "variant": "other_answer", "label": 0,
-                                               "prediction": dev[j]["answer"], "other_id": dev[j]["id"],
-                                               "valid": True},
-                                              ensure_ascii=False) + "\n")
+                        fout.write(
+                            json.dumps(
+                                {
+                                    "id": q["id"],
+                                    "variant": "other_answer",
+                                    "label": 0,
+                                    "prediction": dev[j]["answer"],
+                                    "other_id": dev[j]["id"],
+                                    "valid": True,
+                                },
+                                ensure_ascii=False,
+                            )
+                            + "\n"
+                        )
                         break
     return load_jsonl(SET_PATH)
 
@@ -229,13 +324,20 @@ def build_set(questions: list[dict], *, batch: int = 4) -> list[dict]:
 # ----------------------------------------------------------------------------
 def featurise(items: list[dict], questions: dict[str, dict]) -> list[dict]:
     # a cached row is reused only if it has every current feature
-    done = {(r["id"], r["variant"]): r for r in load_jsonl(FEATURES_PATH) if all(f in r for f in FEATURES)}
+    done = {
+        (r["id"], r["variant"]): r
+        for r in load_jsonl(FEATURES_PATH)
+        if all(f in r for f in FEATURES)
+    }
     todo = [it for it in items if (it["id"], it["variant"]) not in done]
     chunk = 50  # small chunks keep MPS memory bounded; progress is saved after each
     for start in tqdm(range(0, len(todo), chunk), desc="features", unit="chunk"):
-        part = todo[start:start + chunk]
-        feats = compute_features([it["prediction"] for it in part], [questions[it["id"]] for it in part],
-                                 claim_threshold=0.0)
+        part = todo[start : start + chunk]
+        feats = compute_features(
+            [it["prediction"] for it in part],
+            [questions[it["id"]] for it in part],
+            claim_threshold=0.0,
+        )
         with open(FEATURES_PATH, "a", encoding="utf-8") as fout:
             for it, f in zip(part, feats):
                 row = {**it, "question_type": questions[it["id"]]["question_type"], **f}
@@ -281,7 +383,13 @@ def fit_claim_threshold(train: list[dict], y: np.ndarray) -> float:
     """Sentence-level threshold: the one whose unsupported-claim rate best separates
     correct from wrong answers on train (AUROC, lower rate = more correct)."""
     grid = np.round(np.arange(0.50, 0.951, 0.01), 2)
-    aucs = [auroc(y, -np.array([unsupported_rate(r["claim_support_scores"], t) for r in train])) for t in grid]
+    aucs = [
+        auroc(
+            y,
+            -np.array([unsupported_rate(r["claim_support_scores"], t) for r in train]),
+        )
+        for t in grid
+    ]
     return float(grid[int(np.argmax(aucs))])
 
 
@@ -299,7 +407,7 @@ class SignConstrainedLogit:
         self.C = C
         self.sign = np.array([-1.0 if f in LOWER_IS_BETTER else 1.0 for f in features])
 
-    def fit(self, X: np.ndarray, y: np.ndarray) -> "SignConstrainedLogit":
+    def fit(self, X: np.ndarray, y: np.ndarray) -> SignConstrainedLogit:
         from scipy.optimize import minimize
 
         Xo = X * self.sign
@@ -312,9 +420,13 @@ class SignConstrainedLogit:
             return nll + 0.5 * np.sum(w[1:] ** 2) / self.C, grad
 
         bounds = [(None, None)] + [(0.0, None)] * X.shape[1]
-        res = minimize(loss, np.zeros(X.shape[1] + 1), jac=True, method="L-BFGS-B", bounds=bounds)
+        res = minimize(
+            loss, np.zeros(X.shape[1] + 1), jac=True, method="L-BFGS-B", bounds=bounds
+        )
         self.intercept_ = np.array([res.x[0]])
-        self.coef_ = np.array([res.x[1:] * self.sign])  # back to the raw feature orientation
+        self.coef_ = np.array(
+            [res.x[1:] * self.sign]
+        )  # back to the raw feature orientation
         return self
 
     def predict_proba(self, X: np.ndarray) -> np.ndarray:
@@ -330,16 +442,25 @@ def fit_head(features, train, test, y_tr, y_te, groups) -> dict:
     """Sign-constrained logistic regression on ``features``; Youden threshold on train."""
     from sklearn.preprocessing import StandardScaler
 
-    X = lambda rs: np.array([[r[f] for f in features] for r in rs])  # noqa: E731
+    X = lambda rs: np.array([[r[f] for f in features] for r in rs])
     scaler = StandardScaler().fit(X(train))
-    clf = SignConstrainedLogit(C=1.0, features=features).fit(scaler.transform(X(train)), y_tr)
+    clf = SignConstrainedLogit(C=1.0, features=features).fit(
+        scaler.transform(X(train)), y_tr
+    )
     thr = youden(y_tr, clf.predict_proba(scaler.transform(X(train)))[:, 1])
     p_te = clf.predict_proba(scaler.transform(X(test)))[:, 1]
     return {
-        "features": list(features), "mean": scaler.mean_.tolist(), "scale": scaler.scale_.tolist(),
-        "coef": clf.coef_[0].tolist(), "intercept": float(clf.intercept_[0]), "threshold": thr,
-        "test": {"auroc": (auroc(y_te, p_te), *bootstrap_auc(y_te, p_te, groups)),
-                 "balanced_accuracy": bal_acc(y_te, p_te >= thr), "n": len(test)},
+        "features": list(features),
+        "mean": scaler.mean_.tolist(),
+        "scale": scaler.scale_.tolist(),
+        "coef": clf.coef_[0].tolist(),
+        "intercept": float(clf.intercept_[0]),
+        "threshold": thr,
+        "test": {
+            "auroc": (auroc(y_te, p_te), *bootstrap_auc(y_te, p_te, groups)),
+            "balanced_accuracy": bal_acc(y_te, p_te >= thr),
+            "n": len(test),
+        },
         "_pred": p_te >= thr,
     }
 
@@ -372,8 +493,15 @@ def fit_and_report(rows: list[dict]) -> dict:
         r["unsupported_rate"] = unsupported_rate(r["claim_support_scores"], claim_thr)
 
     # --- correctness head
-    yc = lambda rs: np.array([CORRECTNESS_LABELS[r["variant"]] for r in rs])  # noqa: E731
-    correctness = fit_head(CORRECTNESS_FEATURES, train, test, yc(train), yc(test), np.array([r["id"] for r in test]))
+    yc = lambda rs: np.array([CORRECTNESS_LABELS[r["variant"]] for r in rs])
+    correctness = fit_head(
+        CORRECTNESS_FEATURES,
+        train,
+        test,
+        yc(train),
+        yc(test),
+        np.array([r["id"] for r in test]),
+    )
     emb_thr = youden(yc(train), np.array([r["sim_biolord"] for r in train]))
     emb_pred = np.array([r["sim_biolord"] for r in test]) >= emb_thr
     feature_auc = {}
@@ -389,15 +517,32 @@ def fit_and_report(rows: list[dict]) -> dict:
     # --- support head (only variants that contain the gold fact)
     s_tr = [r for r in train if r["variant"] in SUPPORT_LABELS]
     s_te = [r for r in test if r["variant"] in SUPPORT_LABELS]
-    ys = lambda rs: np.array([SUPPORT_LABELS[r["variant"]] for r in rs])  # noqa: E731
+    ys = lambda rs: np.array([SUPPORT_LABELS[r["variant"]] for r in rs])
     support_thr = youden(ys(s_tr), np.array([r[SUPPORT_FEATURE] for r in s_tr]))
     s_score = np.array([r[SUPPORT_FEATURE] for r in s_te])
     support = {
-        "feature": SUPPORT_FEATURE, "threshold": support_thr,
-        "test": {"auroc": (auroc(ys(s_te), s_score), *bootstrap_auc(ys(s_te), s_score, np.array([r["id"] for r in s_te]))),
-                 "balanced_accuracy": bal_acc(ys(s_te), s_score >= support_thr), "n": len(s_te)},
-        "by_variant": {v: float(np.mean([(r[SUPPORT_FEATURE] >= support_thr) == bool(SUPPORT_LABELS[v])
-                                         for r in s_te if r["variant"] == v])) for v in SUPPORT_LABELS},
+        "feature": SUPPORT_FEATURE,
+        "threshold": support_thr,
+        "test": {
+            "auroc": (
+                auroc(ys(s_te), s_score),
+                *bootstrap_auc(ys(s_te), s_score, np.array([r["id"] for r in s_te])),
+            ),
+            "balanced_accuracy": bal_acc(ys(s_te), s_score >= support_thr),
+            "n": len(s_te),
+        },
+        "by_variant": {
+            v: float(
+                np.mean(
+                    [
+                        (r[SUPPORT_FEATURE] >= support_thr) == bool(SUPPORT_LABELS[v])
+                        for r in s_te
+                        if r["variant"] == v
+                    ]
+                )
+            )
+            for v in SUPPORT_LABELS
+        },
     }
 
     calib = {
@@ -406,16 +551,34 @@ def fit_and_report(rows: list[dict]) -> dict:
         "support": support,
         "embedding_threshold": emb_thr,
         "claim_threshold": claim_thr,
-        "models": {"embedders": EMBEDDERS, "nli": NLI_MODEL, "bertscore": BERTSCORE_MODEL},
+        "models": {
+            "embedders": EMBEDDERS,
+            "nli": NLI_MODEL,
+            "bertscore": BERTSCORE_MODEL,
+        },
         "validation": {
-            "train_questions": len(ids) - len(test_ids), "test_questions": len(test_ids),
-            "train_items": len(train), "test_items": len(test),
+            "train_questions": len(ids) - len(test_ids),
+            "test_questions": len(test_ids),
+            "train_items": len(train),
+            "test_items": len(test),
             "auroc_features": feature_auc,
             "balanced_accuracy_embedding_only": bal_acc(y_te, emb_pred),
-            "accuracy_by_variant": {k: [float(np.mean([a for a, _ in v])), float(np.mean([b for _, b in v])), len(v)]
-                                    for k, v in by_variant.items()},
-            "accuracy_by_question_type": {k: [float(np.mean([a for a, _ in v])), float(np.mean([b for _, b in v])),
-                                              len(v)] for k, v in by_type.items()},
+            "accuracy_by_variant": {
+                k: [
+                    float(np.mean([a for a, _ in v])),
+                    float(np.mean([b for _, b in v])),
+                    len(v),
+                ]
+                for k, v in by_variant.items()
+            },
+            "accuracy_by_question_type": {
+                k: [
+                    float(np.mean([a for a, _ in v])),
+                    float(np.mean([b for _, b in v])),
+                    len(v),
+                ]
+                for k, v in by_type.items()
+            },
         },
     }
     CALIBRATION_PATH.write_text(json.dumps(calib, indent=1), encoding="utf-8")
@@ -450,13 +613,28 @@ def write_report(c: dict) -> None:
     ]
     w = dict(zip(cor["features"], cor["coef"]))
     for f, (au, lo, hi) in sorted(v["auroc_features"].items(), key=lambda x: -x[1][0]):
-        lines.append(f"| {f}{' (lower = better)' if f in LOWER_IS_BETTER else ''} | {au:.3f} | {lo:.3f}–{hi:.3f} | "
-                     f"{'%+.2f' % w[f] if f in w else 'not used'} |")
-    lines += ["", "| Variant | Label | Combined | Embedding only | n |", "|---|---|---|---|---|"]
-    for name in ("paraphrase", "expanded", "added_fact", "wrong", "contradiction", "other_answer"):
+        lines.append(
+            f"| {f}{' (lower = better)' if f in LOWER_IS_BETTER else ''} | {au:.3f} | {lo:.3f}–{hi:.3f} | "
+            f"{'%+.2f' % w[f] if f in w else 'not used'} |"
+        )
+    lines += [
+        "",
+        "| Variant | Label | Combined | Embedding only | n |",
+        "|---|---|---|---|---|",
+    ]
+    for name in (
+        "paraphrase",
+        "expanded",
+        "added_fact",
+        "wrong",
+        "contradiction",
+        "other_answer",
+    ):
         if name in v["accuracy_by_variant"]:
             acc, emb, n = v["accuracy_by_variant"][name]
-            lines.append(f"| {name} | {'correct' if CORRECTNESS_LABELS[name] else 'wrong'} | {acc:.1%} | {emb:.1%} | {n} |")
+            lines.append(
+                f"| {name} | {'correct' if CORRECTNESS_LABELS[name] else 'wrong'} | {acc:.1%} | {emb:.1%} | {n} |"
+            )
     lines += ["", "| Type | Combined | Embedding only | n |", "|---|---|---|---|"]
     for name, (acc, emb, n) in v["accuracy_by_question_type"].items():
         lines.append(f"| {name} | {acc:.1%} | {emb:.1%} | {n} |")
@@ -477,8 +655,12 @@ def write_report(c: dict) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--n", type=int, default=240, help="dev questions in the validation set")
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument(
+        "--n", type=int, default=240, help="dev questions in the validation set"
+    )
     args = parser.parse_args()
     questions = sample_questions(args.n)
     items = build_set(questions)
@@ -487,8 +669,10 @@ def main() -> int:
     rows = featurise(items, {q["id"]: q for q in questions})
     calib = fit_and_report(rows)
     print(REPORT_PATH.read_text(encoding="utf-8"))
-    print(f"calibration -> {CALIBRATION_PATH}  (correctness AUROC {calib['correctness']['test']['auroc'][0]:.3f}, "
-          f"support AUROC {calib['support']['test']['auroc'][0]:.3f})")
+    print(
+        f"calibration -> {CALIBRATION_PATH}  (correctness AUROC {calib['correctness']['test']['auroc'][0]:.3f}, "
+        f"support AUROC {calib['support']['test']['auroc'][0]:.3f})"
+    )
     return 0
 
 

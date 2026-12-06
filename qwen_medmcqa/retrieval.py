@@ -19,9 +19,21 @@ import numpy as np
 import torch
 from transformers import AutoModel, AutoModelForSequenceClassification, AutoTokenizer
 
-from qwen_medmcqa.config import CORPUS_DIR, FEW_SHOT_K, GOLD_FIELD, ID_FIELD, LETTERS, QUESTION_FIELD
+from qwen_medmcqa.config import (
+    CORPUS_DIR,
+    FEW_SHOT_K,
+    GOLD_FIELD,
+    ID_FIELD,
+    LETTERS,
+    QUESTION_FIELD,
+)
 from qwen_medmcqa.models import pick_device
-from qwen_medmcqa.prompts import MC_SYSTEM, _answer_instruction, format_question_block, option_texts
+from qwen_medmcqa.prompts import (
+    MC_SYSTEM,
+    _answer_instruction,
+    format_question_block,
+    option_texts,
+)
 
 QUERY_ENCODER = "ncbi/MedCPT-Query-Encoder"
 ARTICLE_ENCODER = "ncbi/MedCPT-Article-Encoder"
@@ -41,7 +53,10 @@ def load_jsonl(path: Path) -> dict[str, dict]:
     if not path.exists():
         return {}
     lines = path.read_text(encoding="utf-8").splitlines()
-    return {row[ID_FIELD]: row for row in (json.loads(line) for line in lines if line.strip())}
+    return {
+        row[ID_FIELD]: row
+        for row in (json.loads(line) for line in lines if line.strip())
+    }
 
 
 def _tokens(text: str) -> set[str]:
@@ -66,8 +81,14 @@ _ENCODERS: dict[str, tuple] = {}
 def encoder(model_id: str):
     if model_id not in _ENCODERS:
         device = pick_device()
-        dtype = torch.float32 if device == "cpu" else torch.float16  # fp16 is plenty for retrieval
-        cls = AutoModelForSequenceClassification if model_id == CROSS_ENCODER else AutoModel
+        dtype = (
+            torch.float32 if device == "cpu" else torch.float16
+        )  # fp16 is plenty for retrieval
+        cls = (
+            AutoModelForSequenceClassification
+            if model_id == CROSS_ENCODER
+            else AutoModel
+        )
         tok = AutoTokenizer.from_pretrained(model_id)
         model = cls.from_pretrained(model_id).to(device=device, dtype=dtype).eval()
         _ENCODERS[model_id] = (tok, model, device)
@@ -84,25 +105,41 @@ def release_encoders() -> None:
 def embed(model_id: str, texts, *, max_length: int) -> np.ndarray:
     """[CLS] embeddings. ``texts`` is (strings,) for queries or (titles, contents) for articles."""
     tok, model, device = encoder(model_id)
-    enc = tok(*texts, truncation=True, padding=True, max_length=max_length, return_tensors="pt").to(device)
+    enc = tok(
+        *texts,
+        truncation=True,
+        padding=True,
+        max_length=max_length,
+        return_tensors="pt",
+    ).to(device)
     return model(**enc).last_hidden_state[:, 0, :].float().cpu().numpy()
 
 
 @torch.no_grad()
-def cross_scores(query: str, passages: list[str], *, max_length: int = 512) -> list[float]:
+def cross_scores(
+    query: str, passages: list[str], *, max_length: int = 512
+) -> list[float]:
     """MedCPT cross-encoder relevance logits (higher = more relevant)."""
     if not passages:
         return []
     tok, model, device = encoder(CROSS_ENCODER)
-    enc = tok([query] * len(passages), passages, truncation=True, padding=True,
-              max_length=max_length, return_tensors="pt").to(device)
+    enc = tok(
+        [query] * len(passages),
+        passages,
+        truncation=True,
+        padding=True,
+        max_length=max_length,
+        return_tensors="pt",
+    ).to(device)
     return model(**enc).logits[:, 0].float().cpu().tolist()
 
 
 # ----------------------------------------------------------------------------
 # kNN few-shot over dev
 # ----------------------------------------------------------------------------
-def build_dev_index(dev: list[dict], *, batch_size: int = 128, progress=lambda x, **_: x) -> np.ndarray:
+def build_dev_index(
+    dev: list[dict], *, batch_size: int = 128, progress=lambda x, **_: x
+) -> np.ndarray:
     if DEV_INDEX.exists():
         index = np.load(DEV_INDEX)
         if len(index) == len(dev):
@@ -112,7 +149,11 @@ def build_dev_index(dev: list[dict], *, batch_size: int = 128, progress=lambda x
     out = None
     for start in progress(range(0, len(order), batch_size), desc="index dev questions"):
         idx = order[start : start + batch_size]
-        emb = embed(QUERY_ENCODER, ([format_question_block(dev[i]) for i in idx],), max_length=256)
+        emb = embed(
+            QUERY_ENCODER,
+            ([format_question_block(dev[i]) for i in idx],),
+            max_length=256,
+        )
         if out is None:
             out = np.zeros((len(dev), emb.shape[1]), dtype=np.float32)
         out[idx] = emb
@@ -121,19 +162,28 @@ def build_dev_index(dev: list[dict], *, batch_size: int = 128, progress=lambda x
 
 
 def knn_examples(
-    records: list[dict], dev: list[dict], index: np.ndarray, *, k: int = FEW_SHOT_K, batch_size: int = 64
+    records: list[dict],
+    dev: list[dict],
+    index: np.ndarray,
+    *,
+    k: int = FEW_SHOT_K,
+    batch_size: int = 64,
 ) -> dict[str, dict]:
     """Per test question: the k most similar dev questions that are not near-duplicates."""
     out = {}
     for start in range(0, len(records), batch_size):
         batch = records[start : start + batch_size]
-        q = embed(QUERY_ENCODER, ([format_question_block(r) for r in batch],), max_length=256)
+        q = embed(
+            QUERY_ENCODER, ([format_question_block(r) for r in batch],), max_length=256
+        )
         scores = q @ index.T
         top = np.argsort(-scores, axis=1)[:, :KNN_CANDIDATES]
         for record, cand, row in zip(batch, top, scores):
             kept, filtered = [], 0
             for i in cand:
-                if dev[i][ID_FIELD] == record[ID_FIELD] or is_near_duplicate(record, dev[i]):
+                if dev[i][ID_FIELD] == record[ID_FIELD] or is_near_duplicate(
+                    record, dev[i]
+                ):
                     filtered += 1
                     continue
                 kept.append(int(i))
@@ -147,7 +197,9 @@ def knn_examples(
     return out
 
 
-def shared_knn(test: list[dict], dev: list[dict], store_path: Path, progress=lambda x, **_: x) -> dict[str, list[dict]]:
+def shared_knn(
+    test: list[dict], dev: list[dict], store_path: Path, progress=lambda x, **_: x
+) -> dict[str, list[dict]]:
     """kNN examples per test question (cached in ``store_path``), least similar first."""
     store = load_jsonl(store_path)
     todo = [r for r in test if r[ID_FIELD] not in store]
@@ -159,7 +211,10 @@ def shared_knn(test: list[dict], dev: list[dict], store_path: Path, progress=lam
                 store[r[ID_FIELD]] = {ID_FIELD: r[ID_FIELD], **found[r[ID_FIELD]]}
                 fout.write(json.dumps(store[r[ID_FIELD]]) + "\n")
         release_encoders()
-    return {r[ID_FIELD]: list(reversed([dev[i] for i in store[r[ID_FIELD]]["dev_idx"]])) for r in test}
+    return {
+        r[ID_FIELD]: list(reversed([dev[i] for i in store[r[ID_FIELD]]["dev_idx"]]))
+        for r in test
+    }
 
 
 # ----------------------------------------------------------------------------
@@ -182,10 +237,18 @@ def build_knn_prompt(
     """kNN few-shot: examples as prior turns (least similar first), then the question."""
     messages = [{"role": "system", "content": MC_SYSTEM}]
     for ex in examples:
-        messages.append({"role": "user", "content": f"{format_question_block(ex)}\n\n{_answer_instruction()}"})
+        messages.append(
+            {
+                "role": "user",
+                "content": f"{format_question_block(ex)}\n\n{_answer_instruction()}",
+            }
+        )
         messages.append({"role": "assistant", "content": LETTERS[int(ex[GOLD_FIELD])]})
     messages.append(
-        {"role": "user", "content": f"{context}{format_question_block(record)}\n\n{_answer_instruction()}"}
+        {
+            "role": "user",
+            "content": f"{context}{format_question_block(record)}\n\n{_answer_instruction()}",
+        }
     )
     return messages
 
@@ -212,7 +275,9 @@ def generate_batch(
     side = tokenizer.padding_side
     tokenizer.padding_side = "left"
     try:
-        enc = tokenizer(texts, return_tensors="pt", padding=True, add_special_tokens=False).to(model.device)
+        enc = tokenizer(
+            texts, return_tensors="pt", padding=True, add_special_tokens=False
+        ).to(model.device)
     finally:
         tokenizer.padding_side = side
     kwargs = {"do_sample": False}

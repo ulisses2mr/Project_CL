@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from qwen_medmcqa.prepare_data import dedupe, make_splits  # noqa: E402
+from qwen_medmcqa.prepare_data import dedupe, make_splits
 
 
 def record(i: int, *, question: str | None = None, cop: int = 0) -> dict:

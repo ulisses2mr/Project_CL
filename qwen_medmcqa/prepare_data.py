@@ -52,10 +52,10 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from qwen_medmcqa.config import (  # noqa: E402  (config sets HF_HOME first)
+from qwen_medmcqa.config import (
     CALIB_FRAC,
-    DATASET_ID,
     DATA_DIR,
+    DATASET_ID,
     GOLD_FIELD,  # Answer
     OPTION_FIELDS,
     QUESTION_FIELD,
@@ -302,7 +302,9 @@ def load_split(path: Path) -> list[dict]:
     return data["records"] if isinstance(data, dict) else data
 
 
-def fixed_sample(records: list[dict], n: int | None, seed: int = RANDOM_SEED) -> list[dict]:
+def fixed_sample(
+    records: list[dict], n: int | None, seed: int = RANDOM_SEED
+) -> list[dict]:
     """The same n records for every phase and model (seeded), in split order."""
     if not n or n >= len(records):
         return records
