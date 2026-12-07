@@ -159,10 +159,16 @@ def norm_relation(s: str) -> str:
     return s if s and len(s.split()) <= 6 else ""
 
 
+# an entity ending in one of these is a broken triple (e.g. "cancer -[is]-> diagnosed by")
+_DANGLING = {"by", "for", "of", "to", "with", "in", "on", "from", "as", "is", "are", "and", "or", "the"}
+
+
 def parse_triples(raw: str) -> list[list[str]]:
     out, seen = [], set()
     for h, r, t in _TRIPLE.findall(raw):
         h, r, t = norm_entity(h), norm_relation(r), norm_entity(t)
+        if h and t and (h.split()[-1] in _DANGLING or t.split()[-1] in _DANGLING):
+            continue
         if h and r and t and h != t and (h, r, t) not in seen:
             seen.add((h, r, t))
             out.append([h, r, t])

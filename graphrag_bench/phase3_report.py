@@ -1,4 +1,4 @@
-git reset HEAD~ """Task 3.5: what evaluate.py does not give for Phase 3.
+"""Task 3.5: what evaluate.py does not give for Phase 3.
 
 evaluate.py already scores every setup and prints overall + per-type tables and
 overall paired tests. This adds, from the ``*_scored.json`` files it writes:
