@@ -43,6 +43,7 @@ if str(ROOT) not in sys.path:
 
 from graphrag_bench import graphrag as gr
 from graphrag_bench.generation import greedy_batch, sample_answers
+from graphrag_bench import phases as P
 from graphrag_bench.phases import (
     FEW_SHOT_K,
     MAX_NEW_TOKENS,
@@ -63,22 +64,37 @@ GRAPH_DIR = ROOT / "data" / "graphrag_bench_corpus" / "graph"
 PHASE3_DIR = OUT_DIR / "phase3"
 EXTRACTOR = "llama_3b"  # Qwen 0.5B does not produce usable triples
 SETUP = "graphrag"
+GREEDY_BATCHES_PER_PROCESS = 80  # greedy: relaunch every 80 batches (see run_graphrag)
 SYSTEM_GRAPH = (
     SYSTEM + " Use the provided knowledge-graph facts when they are relevant."
+)
+# hybrid variant (--rag-passages): the Phase 2 RAG prompt + the graph facts, so that
+# hybrid - RAG measures only what the graph adds
+SYSTEM_HYBRID = (
+    SYSTEM
+    + " Use the provided passages and knowledge-graph facts when they are relevant."
 )
 
 
 # ----------------------------------------------------------------------------
 # Prompt: identical to the Phase 2 RAG prompt, graph facts instead of passages
 # ----------------------------------------------------------------------------
-def build_graph_messages(q: dict, examples: list[dict], ctx_text: str) -> list[dict]:
+def build_graph_messages(
+    q: dict, examples: list[dict], ctx_text: str, passages: list[str] | None = None
+) -> list[dict]:
     msgs = build_messages(
         q, "few_shot", examples, None
     )  # system + 3 shots + "Question: ..."
     msgs[0]["content"] = SYSTEM_GRAPH
-    msgs[-1]["content"] = (
-        f"Knowledge-graph facts:\n{ctx_text or '(no relevant fact found)'}\n\n{msgs[-1]['content']}"
-    )
+    facts = f"Knowledge-graph facts:\n{ctx_text or '(no relevant fact found)'}\n\n"
+    if passages is not None:  # hybrid: same passages block as the RAG prompt, then the facts
+        msgs[0]["content"] = SYSTEM_HYBRID
+        ctx = (
+            "\n\n".join(f"[{i + 1}] {p}" for i, p in enumerate(passages))
+            or "(no relevant passage found)"
+        )
+        facts = f"Passages:\n{ctx}\n\n" + facts
+    msgs[-1]["content"] = facts + msgs[-1]["content"]
     return msgs
 
 
@@ -137,18 +153,34 @@ def cmd_build(args) -> int:
     chunks = corpus_chunks()  # the very chunks of Phase 2 (same ids, same text)
     if args.limit_chunks:
         chunks = chunks[: args.limit_chunks]
-    tag = hashlib.sha256("".join(c["content"] for c in chunks).encode()).hexdigest()[:8]
+    # the tag covers the chunks and the extraction prompt: a new prompt never reuses old triples
+    tag = hashlib.sha256(
+        (
+            "".join(c["content"] for c in chunks)
+            + gr.EXTRACT_SYSTEM
+            + gr.EXTRACT_USER
+            + "dangling-filter"
+        ).encode()
+    ).hexdigest()[:8]
     print(f"{len(chunks)} chunks (Phase 2 corpus), triples store tag {tag}")
 
     model_id = resolve_model(EXTRACTOR)
+    from qwen_medmcqa.models import load_model
+
+    from graphrag_bench.generation import _fast_decoding
+
     t0 = time.perf_counter()
-    extracted = gr.extract_all(
-        chunks,
-        lambda msgs: generate_batch(msgs, model_id, max_new_tokens=args.max_new_tokens),
-        GRAPH_DIR / f"triples_{EXTRACTOR}_{tag}.jsonl",
-        batch=args.batch,
-        progress=tqdm,
-    )
+    # same greedy outputs (checked: 8/8 identical), ~2.2x faster on MPS
+    with _fast_decoding(load_model(model_id)[1]):
+        extracted = gr.extract_all(
+            chunks,
+            lambda msgs: generate_batch(
+                msgs, model_id, max_new_tokens=args.max_new_tokens
+            ),
+            GRAPH_DIR / f"triples_{EXTRACTOR}_{tag}.jsonl",
+            batch=args.batch,
+            progress=tqdm,
+        )
     print(
         f"extraction pass took {time.perf_counter() - t0:.0f}s (resumed chunks are free)"
     )
@@ -298,11 +330,16 @@ def run_graphrag(
     batch: int,
     out_path: Path,
     params: gr.RetrievalParams,
+    restart_every: int = 0,
+    rag_passages: dict[str, list[str]] | None = None,
 ) -> Path:
     model_id = resolve_model(model_name)
     partial = out_path.with_suffix(".partial.jsonl")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     done = load_jsonl(partial)
+    if not done and out_path.exists():  # greedy run finished earlier: add samples to it
+        prev = load_json(out_path)
+        done = {r["id"]: r for r in (prev["records"] if isinstance(prev, dict) else prev)}
 
     def messages(q):
         r = retrieval[q["id"]]
@@ -310,6 +347,7 @@ def run_graphrag(
             q,
             examples[q["id"]],
             gr.format_context(r["triples"], chunk_text, n_source_chunks),
+            rag_passages[q["id"]] if rag_passages is not None else None,
         )
 
     def record(q, g):
@@ -358,9 +396,24 @@ def run_graphrag(
         ):
             done[q["id"]] = record(q, g)
         flush()
+        # MPS memory grows from batch to batch in this process until macOS swaps
+        # (a batch went from ~30 s to ~40 min): exit and let the supervisor relaunch
+        # (everything done is kept; entities and retrieval are cached).
+        if b // batch + 1 < -(-len(todo) // batch) and (
+            b // batch + 1 >= GREEDY_BATCHES_PER_PROCESS
+            or P._mps_driver_bytes() > P.RESTART_MPS_BYTES
+        ):
+            print(f"restart after {b // batch + 1} greedy batches", flush=True)
+            sys.exit(P.RESTART_EXIT_CODE)
 
     if n_samples:
-        todo = [q for q in test if len(done[q["id"]]["samples"]) < n_samples]
+        # no samples for Creative Generation (excluded from Phase 4, as in phases.py)
+        todo = [
+            q
+            for q in test
+            if q["question_type"] not in P.SKIP_TYPES
+            and len(done[q["id"]]["samples"]) < n_samples
+        ]
         for k, q in enumerate(
             tqdm(todo, desc=f"{model_name} {SETUP} samples x{n_samples}")
         ):
@@ -377,6 +430,13 @@ def run_graphrag(
             )
             if k % 10 == 9 or k == len(todo) - 1:
                 flush()
+            # long sampling runs grow the MPS caches: exit and let a supervisor relaunch (resumes)
+            if restart_every and (
+                k + 1 >= restart_every or P._mps_driver_bytes() > P.RESTART_MPS_BYTES
+            ):
+                flush()
+                print(f"restart after {k + 1} sampled questions", flush=True)
+                sys.exit(P.RESTART_EXIT_CODE)
 
     records = [done[q["id"]] for q in test]
     stats_path = GRAPH_DIR / "stats.json"
@@ -388,7 +448,9 @@ def run_graphrag(
         "few_shot_k": FEW_SHOT_K,
         "samples": n_samples,
         "sample_temperature": SAMPLE_TEMPERATURE,
-        "system_prompt": SYSTEM_GRAPH,
+        "sample_skip_types": sorted(P.SKIP_TYPES) if n_samples else [],
+        "system_prompt": SYSTEM_HYBRID if rag_passages is not None else SYSTEM_GRAPH,
+        "rag_passages": rag_passages is not None,
         "retrieval": asdict(params),
         "source_chunks": n_source_chunks,
         "graph": json.loads(stats_path.read_text(encoding="utf-8"))
@@ -410,6 +472,8 @@ def cmd_run(args) -> int:
         link_thr=args.link_thr, hops=args.hops, top_k=args.top_k
     )
     test = select(args.split, args.limit)
+    if args.split == "calibration":  # calibration only serves the variant choice and Phase 4, both without CG
+        test = [q for q in test if q["question_type"] not in P.SKIP_TYPES]
     examples = few_shot_examples(
         test, load_json(SPLITS / "dev.json")
     )  # same shots as Phase 1/2
@@ -428,6 +492,11 @@ def cmd_run(args) -> int:
     src = (
         f"_src{args.source_chunks}" if args.source_chunks else ""
     )  # variant with source passages
+    rag_passages = None
+    if args.rag_passages:  # hybrid: the Phase 2 MedCPT passages of the same question
+        rag = P.retrieve(test, args.split)
+        rag_passages = {q["id"]: [x["text"] for x in rag[q["id"]]["passages"]] for q in test}
+        src += "_hybrid"
     suffix = ("" if args.split == "test" else f"_{args.split}") + (
         f"_limit{args.limit}" if args.limit else ""
     )
@@ -443,6 +512,8 @@ def cmd_run(args) -> int:
             batch=args.batch,
             out_path=PHASE3_DIR / f"{name}_{SETUP}{src}{suffix}.json",
             params=params,
+            restart_every=args.restart_every,
+            rag_passages=rag_passages,
         )
         print(f"{SETUP}/{name}: {path}")
         free_llm()
@@ -489,12 +560,23 @@ def main() -> int:
     r.add_argument(
         "--limit", type=int, default=None, help="first N questions (smoke test)"
     )
-    r.add_argument("--batch", type=int, default=4)
+    r.add_argument("--batch", type=int, default=1)  # batches of 4 stall MPS on some prompts (memory > 20 GB)
+    r.add_argument(
+        "--restart-every",
+        type=int,
+        default=0,
+        help=f"exit with code {P.RESTART_EXIT_CODE} after N sampled questions (relaunch to resume)",
+    )
     r.add_argument(
         "--source-chunks",
         type=int,
         default=0,
         help="append the N most cited source passages to the graph facts (default: facts only)",
+    )
+    r.add_argument(
+        "--rag-passages",
+        action="store_true",
+        help="hybrid: the Phase 2 RAG passages + the graph facts (file tag _hybrid)",
     )
     retrieval_args(r)
     r.set_defaults(fn=cmd_run)

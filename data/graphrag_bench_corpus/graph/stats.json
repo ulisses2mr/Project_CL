@@ -1,0 +1,51 @@
+{
+ "chunks": 1251,
+ "chunks_with_triples": 1235,
+ "nodes": 6479,
+ "edges": 11788,
+ "weak_components": 202,
+ "largest_component": 5972,
+ "mean_degree": 3.6388331532643927,
+ "top_hubs": [
+  [
+   "cancer",
+   714
+  ],
+  [
+   "prostate cancer",
+   396
+  ],
+  [
+   "chemotherapy",
+   299
+  ],
+  [
+   "anal cancer",
+   286
+  ],
+  [
+   "bladder cancer",
+   250
+  ],
+  [
+   "radiation therapy",
+   201
+  ],
+  [
+   "surgery",
+   199
+  ],
+  [
+   "lymph nodes",
+   177
+  ],
+  [
+   "mri",
+   172
+  ],
+  [
+   "breast cancer",
+   171
+  ]
+ ]
+}

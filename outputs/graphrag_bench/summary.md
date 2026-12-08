@@ -39,7 +39,7 @@ Percentagem de respostas **corretas e completas** face à resposta de referênci
 
 ## Em resumo
 
-- **O RAG é a melhor coluna nos 3 modelos**, com a menor alucinação e a menor contradição. Ganha ao few-shot com significância em todos (+10 a +11 pp); ao zero-shot ganha sempre +3 a +4 pp, mas sem significância (p entre 0.18 e 0.35).
+- **O RAG é a melhor coluna nos 3 modelos**, com a menor alucinação e a menor contradição. O RAG é o few-shot com as passagens acrescentadas, por isso a comparação limpa é com o few-shot: as passagens dão +10 a +11 pp, com significância em todos. Ao zero-shot ganha sempre +3 a +4 pp, mas sem significância (p entre 0.18 e 0.35): parte do ganho das passagens é gasto a compensar a perda que os exemplos causam.
 - **O few-shot fica abaixo do zero-shot nos 3 modelos** (−7 pp, significativo). Os exemplos têm respostas de referência curtas e os modelos imitam-nas: as respostas descem de 37–50 para 23–34 palavras e deixam de fora partes da resposta de referência. A métrica pede resposta correta *e completa*, por isso respostas mais curtas perdem pontos. Os exemplos são aleatórios do mesmo tipo de pergunta (não kNN).
 - **O Qwen médico ganha ao Qwen Instruct nos 3 setups** (+2 a +3 pp), mas fica muito abaixo do Llama 3B (−13 pp).
 - **O RAG ajuda mais onde a pergunta pede um facto do texto** (Fact Retrieval) e nos resumos do Llama; no Complex Reasoning do Llama fica igual ao zero-shot.
@@ -80,9 +80,9 @@ Duas decisões a partir destas medidas:
 2. **Query:** o Llama 3B escreve uma justificação curta sobre os factos que a pergunta exige; pergunta + justificação é a query (gerada uma vez, partilhada pelos 3 modelos).
 3. **Pesquisa:** MedCPT Query Encoder contra o índice do Article Encoder, top 32.
 4. **Filtro:** o MedCPT Cross-Encoder reordena os 32 e ficam os 3 melhores com nota positiva (409 perguntas com 3 excertos, 2 com 1–2).
-5. **Resposta:** os excertos + a pergunta, sem exemplos (como o zero-shot, mais a instrução "usa as passagens quando forem relevantes").
+5. **Resposta:** o prompt do few-shot (os mesmos 3 exemplos por pergunta) + os excertos antes da pergunta, mais a instrução "usa as passagens quando forem relevantes".
 
-Os 3 modelos recebem exatamente os mesmos excertos. Como a Fase 2 não tem exemplos, RAG − zero-shot mede só o efeito das passagens.
+Os 3 modelos recebem exatamente os mesmos excertos. Como o RAG usa os mesmos exemplos do few-shot, RAG − few-shot mede só o efeito das passagens (+10 a +11 pp, significativo nos 3 modelos).
 
 ## Limitações
 
