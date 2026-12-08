@@ -1,0 +1,51 @@
+{
+ "chunks": 1907,
+ "chunks_with_triples": 1767,
+ "nodes": 15582,
+ "edges": 17099,
+ "weak_components": 1191,
+ "largest_component": 11414,
+ "mean_degree": 2.194711847002952,
+ "top_hubs": [
+  [
+   "tb",
+   62
+  ],
+  [
+   "hiv",
+   62
+  ],
+  [
+   "kidney",
+   54
+  ],
+  [
+   "liver",
+   53
+  ],
+  [
+   "hypertension",
+   49
+  ],
+  [
+   "infection",
+   47
+  ],
+  [
+   "schizophrenia",
+   46
+  ],
+  [
+   "pregnancy",
+   45
+  ],
+  [
+   "ultrasound",
+   44
+  ],
+  [
+   "insulin",
+   40
+  ]
+ ]
+}

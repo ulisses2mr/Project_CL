@@ -75,6 +75,7 @@ VARIANTS = ("graphrag", "graphrag_src3", "graphrag_hybrid")
 PRIMARY_CHOICE = ROOT / "outputs" / "graphrag_bench" / "phase3" / "primary_variant.json"
 RETRIEVAL_STORE = PHASE2_DIR / "retrieval_medcpt_corpus.jsonl"
 KNN_STORE = PHASE2_DIR / "knn_examples.jsonl"
+GRAPH_TOP_PASSAGES = 1  # graph from the best-ranked Phase 2 passage of each question (see graph_chunks)
 
 
 def facts_block(ctx_text: str) -> str:
@@ -117,9 +118,13 @@ class Passages:
 # ----------------------------------------------------------------------------
 # build
 # ----------------------------------------------------------------------------
-def graph_chunks(test: list[dict], passages: Passages) -> list[dict]:
+def graph_chunks(test: list[dict], passages: Passages, top: int = GRAPH_TOP_PASSAGES) -> list[dict]:
+    """The Phase 2 passages the graph is built from: the ``top`` best-ranked per question.
+
+    top=1 gives 1907 distinct passages (~7 h of Llama extraction on the Mac);
+    all 3 give 5533 (~21 h). The hybrid variant still shows the 3 RAG passages."""
     retrieval = load_jsonl(RETRIEVAL_STORE)
-    idx = sorted({p["idx"] for r in test for p in retrieval[r[ID_FIELD]]["passages"]})
+    idx = sorted({p["idx"] for r in test for p in retrieval[r[ID_FIELD]]["passages"][:top]})
     return [{gr.ID_FIELD: f"p{i}", "idx": i, "content": passages.content(i)} for i in idx]
 
 

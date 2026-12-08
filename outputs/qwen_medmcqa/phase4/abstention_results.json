@@ -1,0 +1,1064 @@
+[
+ {
+  "model": "baseline_instruct",
+  "setup": "zero_shot",
+  "n": 2000,
+  "accuracy": 0.2955,
+  "auroc": {
+   "maxprob": 0.520173071588375,
+   "entropy": 0.5225280076472376,
+   "combined": 0.4908270376921867
+  },
+  "auroc_ci": {
+   "maxprob": [
+    0.49248814732599394,
+    0.5476740246192732
+   ],
+   "entropy": [
+    0.4947779003751355,
+    0.549545057655085
+   ],
+   "combined": [
+    0.46412204763422726,
+    0.5177429929143734
+   ]
+  },
+  "vs_maxprob": {
+   "entropy": {
+    "diff": 0.002354936058862611,
+    "ci": [
+     -0.0015124056242476758,
+     0.006215429228348961
+    ],
+    "p": 0.23
+   },
+   "combined": {
+    "diff": -0.029346033896188284,
+    "ci": [
+     -0.04429802872739843,
+     -0.014344819589769922
+    ],
+    "p": 0.0
+   }
+  },
+  "vs_entropy": {},
+  "policy": {
+   "maxprob": {
+    "coverage": 0.0025,
+    "abstention": 0.9975,
+    "accuracy_all": 0.0005,
+    "selective_accuracy": 0.2,
+    "hallucination": 0.002
+   },
+   "entropy": {
+    "coverage": 0.0005,
+    "abstention": 0.9995,
+    "accuracy_all": 0.0005,
+    "selective_accuracy": 1.0,
+    "hallucination": 0.0
+   },
+   "combined": {
+    "coverage": 0.0005,
+    "abstention": 0.9995,
+    "accuracy_all": 0.0005,
+    "selective_accuracy": 1.0,
+    "hallucination": 0.0
+   }
+  }
+ },
+ {
+  "model": "baseline_instruct",
+  "setup": "few_shot",
+  "n": 2000,
+  "accuracy": 0.32299999999999995,
+  "auroc": {
+   "maxprob": 0.5770586863370085,
+   "entropy": 0.577121566188475,
+   "combined": 0.5739352726241707
+  },
+  "auroc_ci": {
+   "maxprob": [
+    0.55055877170985,
+    0.6036734940771187
+   ],
+   "entropy": [
+    0.5501872853401744,
+    0.6045867850281155
+   ],
+   "combined": [
+    0.5464811639996758,
+    0.6016305039980606
+   ]
+  },
+  "vs_maxprob": {
+   "entropy": {
+    "diff": 6.287985146646857e-05,
+    "ci": [
+     -0.011442752808556325,
+     0.012407770002160012
+    ],
+    "p": 0.977
+   },
+   "combined": {
+    "diff": -0.0031234137128378636,
+    "ci": [
+     -0.014519418399163164,
+     0.009102172401779933
+    ],
+    "p": 0.578
+   }
+  },
+  "vs_entropy": {},
+  "policy": {
+   "maxprob": {
+    "coverage": 0.055,
+    "abstention": 0.945,
+    "accuracy_all": 0.0315,
+    "selective_accuracy": 0.5727272727272728,
+    "hallucination": 0.0235
+   },
+   "entropy": {
+    "coverage": 0.046,
+    "abstention": 0.954,
+    "accuracy_all": 0.0265,
+    "selective_accuracy": 0.5760869565217391,
+    "hallucination": 0.0195
+   },
+   "combined": {
+    "coverage": 0.0465,
+    "abstention": 0.9535,
+    "accuracy_all": 0.0265,
+    "selective_accuracy": 0.5698924731182796,
+    "hallucination": 0.02
+   }
+  }
+ },
+ {
+  "model": "baseline_instruct",
+  "setup": "rag",
+  "n": 2000,
+  "accuracy": 0.384,
+  "auroc": {
+   "maxprob": 0.6050914417613635,
+   "entropy": 0.6057044355384199,
+   "combined": 0.5948026582792209
+  },
+  "auroc_ci": {
+   "maxprob": [
+    0.5787766737281903,
+    0.6300290493261772
+   ],
+   "entropy": [
+    0.5791803070335426,
+    0.6314544732119534
+   ],
+   "combined": [
+    0.5691056782865949,
+    0.6206552254868121
+   ]
+  },
+  "vs_maxprob": {
+   "entropy": {
+    "diff": 0.0006129937770563698,
+    "ci": [
+     -0.006684108496363325,
+     0.007802025753066172
+    ],
+    "p": 0.884
+   },
+   "combined": {
+    "diff": -0.010288783482142683,
+    "ci": [
+     -0.02205216847000193,
+     0.0012564107213467817
+    ],
+    "p": 0.078
+   }
+  },
+  "vs_entropy": {},
+  "policy": {
+   "maxprob": {
+    "coverage": 0.117,
+    "abstention": 0.883,
+    "accuracy_all": 0.0735,
+    "selective_accuracy": 0.6282051282051282,
+    "hallucination": 0.0435
+   },
+   "entropy": {
+    "coverage": 0.1115,
+    "abstention": 0.8885,
+    "accuracy_all": 0.0705,
+    "selective_accuracy": 0.6322869955156951,
+    "hallucination": 0.041
+   },
+   "combined": {
+    "coverage": 0.1195,
+    "abstention": 0.8805000000000001,
+    "accuracy_all": 0.074,
+    "selective_accuracy": 0.6192468619246861,
+    "hallucination": 0.0455
+   }
+  }
+ },
+ {
+  "model": "baseline_instruct",
+  "setup": "graphrag",
+  "n": 2000,
+  "accuracy": 0.36850000000000005,
+  "auroc": {
+   "maxprob": 0.5966614777548234,
+   "entropy": 0.6013766193863332,
+   "gpc": 0.5208195687509333,
+   "combined": 0.5908849189595105,
+   "se_gpc": 0.5944258409958414,
+   "combined_gpc": 0.5886396134206962
+  },
+  "auroc_ci": {
+   "maxprob": [
+    0.5690866818871256,
+    0.6231590676179369
+   ],
+   "entropy": [
+    0.5743989414730976,
+    0.6279187955498727
+   ],
+   "gpc": [
+    0.4958988578922133,
+    0.5480264669988764
+   ],
+   "combined": [
+    0.5636503202002233,
+    0.6179292938963393
+   ],
+   "se_gpc": [
+    0.5670960632900373,
+    0.621426195130312
+   ],
+   "combined_gpc": [
+    0.5616090325854688,
+    0.6155668896225097
+   ]
+  },
+  "vs_maxprob": {
+   "entropy": {
+    "diff": 0.004715141631509878,
+    "ci": [
+     -0.0032708573515595777,
+     0.012559239856628135
+    ],
+    "p": 0.223
+   },
+   "gpc": {
+    "diff": -0.0758419090038901,
+    "ci": [
+     -0.1080989062964994,
+     -0.04124039406363782
+    ],
+    "p": 0.0
+   },
+   "combined": {
+    "diff": -0.005776558795312914,
+    "ci": [
+     -0.021127619329364987,
+     0.009595337756277791
+    ],
+    "p": 0.464
+   },
+   "se_gpc": {
+    "diff": -0.0022356367589819737,
+    "ci": [
+     -0.010765448692775731,
+     0.006782647227803923
+    ],
+    "p": 0.635
+   },
+   "combined_gpc": {
+    "diff": -0.008021864334127216,
+    "ci": [
+     -0.023299691073851554,
+     0.007449585612500518
+    ],
+    "p": 0.31
+   }
+  },
+  "vs_entropy": {
+   "gpc": {
+    "diff": -0.08055705063539997,
+    "ci": [
+     -0.11306933123127874,
+     -0.04707601690709834
+    ],
+    "p": 0.0
+   },
+   "se_gpc": {
+    "diff": -0.006950778390491852,
+    "ci": [
+     -0.010803980210225158,
+     -0.0030688003894133397
+    ],
+    "p": 0.0
+   },
+   "combined_gpc": {
+    "diff": -0.012737005965637094,
+    "ci": [
+     -0.021181015370601318,
+     -0.003832786317614412
+    ],
+    "p": 0.002
+   }
+  },
+  "policy": {
+   "maxprob": {
+    "coverage": 0.0905,
+    "abstention": 0.9095,
+    "accuracy_all": 0.0575,
+    "selective_accuracy": 0.6353591160220995,
+    "hallucination": 0.033
+   },
+   "entropy": {
+    "coverage": 0.133,
+    "abstention": 0.867,
+    "accuracy_all": 0.077,
+    "selective_accuracy": 0.5789473684210527,
+    "hallucination": 0.056
+   },
+   "gpc": {
+    "coverage": 0.037,
+    "abstention": 0.963,
+    "accuracy_all": 0.019,
+    "selective_accuracy": 0.5135135135135135,
+    "hallucination": 0.018
+   },
+   "combined": {
+    "coverage": 0.1265,
+    "abstention": 0.8734999999999999,
+    "accuracy_all": 0.074,
+    "selective_accuracy": 0.5849802371541502,
+    "hallucination": 0.0525
+   },
+   "se_gpc": {
+    "coverage": 0.14,
+    "abstention": 0.86,
+    "accuracy_all": 0.083,
+    "selective_accuracy": 0.5928571428571429,
+    "hallucination": 0.057
+   },
+   "combined_gpc": {
+    "coverage": 0.1375,
+    "abstention": 0.8625,
+    "accuracy_all": 0.08,
+    "selective_accuracy": 0.5818181818181818,
+    "hallucination": 0.0575
+   }
+  },
+  "mean_gpc": 0.34981499680874684
+ },
+ {
+  "model": "med_post_trained",
+  "setup": "zero_shot",
+  "n": 2000,
+  "accuracy": 0.3025,
+  "auroc": {
+   "maxprob": 0.5731638970348648,
+   "entropy": 0.5711851654373649,
+   "combined": 0.5601623270831482
+  },
+  "auroc_ci": {
+   "maxprob": [
+    0.5470618454849749,
+    0.6013209043160185
+   ],
+   "entropy": [
+    0.5444405806412116,
+    0.5998100424694145
+   ],
+   "combined": [
+    0.5339083267647076,
+    0.5891519344395814
+   ]
+  },
+  "vs_maxprob": {
+   "entropy": {
+    "diff": -0.0019787315974999498,
+    "ci": [
+     -0.013844150989034156,
+     0.009588127378803277
+    ],
+    "p": 0.721
+   },
+   "combined": {
+    "diff": -0.01300156995171664,
+    "ci": [
+     -0.022167308960178995,
+     -0.003408736696674358
+    ],
+    "p": 0.008
+   }
+  },
+  "vs_entropy": {},
+  "policy": {
+   "maxprob": {
+    "coverage": 0.007,
+    "abstention": 0.993,
+    "accuracy_all": 0.0055,
+    "selective_accuracy": 0.7857142857142857,
+    "hallucination": 0.0015
+   },
+   "entropy": {
+    "coverage": 0.0235,
+    "abstention": 0.9765,
+    "accuracy_all": 0.0115,
+    "selective_accuracy": 0.48936170212765956,
+    "hallucination": 0.012
+   },
+   "combined": {
+    "coverage": 0.0165,
+    "abstention": 0.9835,
+    "accuracy_all": 0.009,
+    "selective_accuracy": 0.5454545454545454,
+    "hallucination": 0.0075
+   }
+  }
+ },
+ {
+  "model": "med_post_trained",
+  "setup": "few_shot",
+  "n": 2000,
+  "accuracy": 0.31499999999999995,
+  "auroc": {
+   "maxprob": 0.5622836287799792,
+   "entropy": 0.5581960375391033,
+   "combined": 0.5478218051210751
+  },
+  "auroc_ci": {
+   "maxprob": [
+    0.5348473373309361,
+    0.5901593266816952
+   ],
+   "entropy": [
+    0.5308181618171697,
+    0.585024383327292
+   ],
+   "combined": [
+    0.5204710686745121,
+    0.575084042379936
+   ]
+  },
+  "vs_maxprob": {
+   "entropy": {
+    "diff": -0.004087591240875876,
+    "ci": [
+     -0.015722435799162323,
+     0.00819035816299831
+    ],
+    "p": 0.495
+   },
+   "combined": {
+    "diff": -0.014461823658904027,
+    "ci": [
+     -0.022733696182421013,
+     -0.0063519877680378095
+    ],
+    "p": 0.0
+   }
+  },
+  "vs_entropy": {},
+  "policy": {
+   "maxprob": {
+    "coverage": 0.018,
+    "abstention": 0.982,
+    "accuracy_all": 0.007,
+    "selective_accuracy": 0.3888888888888889,
+    "hallucination": 0.011
+   },
+   "entropy": {
+    "coverage": 0.0335,
+    "abstention": 0.9665,
+    "accuracy_all": 0.016,
+    "selective_accuracy": 0.47761194029850745,
+    "hallucination": 0.0175
+   },
+   "combined": {
+    "coverage": 0.0245,
+    "abstention": 0.9755,
+    "accuracy_all": 0.0095,
+    "selective_accuracy": 0.3877551020408163,
+    "hallucination": 0.015
+   }
+  }
+ },
+ {
+  "model": "med_post_trained",
+  "setup": "rag",
+  "n": 2000,
+  "accuracy": 0.33499999999999996,
+  "auroc": {
+   "maxprob": 0.5680821456626641,
+   "entropy": 0.567541241162608,
+   "combined": 0.555019638648861
+  },
+  "auroc_ci": {
+   "maxprob": [
+    0.5413795685395858,
+    0.5949942590695838
+   ],
+   "entropy": [
+    0.5413620159031581,
+    0.5939086312637325
+   ],
+   "combined": [
+    0.5294619928982304,
+    0.5815742868548023
+   ]
+  },
+  "vs_maxprob": {
+   "entropy": {
+    "diff": -0.0005409045000561719,
+    "ci": [
+     -0.010424557558476686,
+     0.008695330284874715
+    ],
+    "p": 0.918
+   },
+   "combined": {
+    "diff": -0.013062507013803182,
+    "ci": [
+     -0.018944939327576776,
+     -0.006363843901899197
+    ],
+    "p": 0.0
+   }
+  },
+  "vs_entropy": {},
+  "policy": {
+   "maxprob": {
+    "coverage": 0.0215,
+    "abstention": 0.9785,
+    "accuracy_all": 0.009,
+    "selective_accuracy": 0.4186046511627907,
+    "hallucination": 0.0125
+   },
+   "entropy": {
+    "coverage": 0.0195,
+    "abstention": 0.9805,
+    "accuracy_all": 0.0075,
+    "selective_accuracy": 0.38461538461538464,
+    "hallucination": 0.012
+   },
+   "combined": {
+    "coverage": 0.017,
+    "abstention": 0.983,
+    "accuracy_all": 0.007,
+    "selective_accuracy": 0.4117647058823529,
+    "hallucination": 0.01
+   }
+  }
+ },
+ {
+  "model": "med_post_trained",
+  "setup": "graphrag",
+  "n": 2000,
+  "accuracy": 0.33299999999999996,
+  "auroc": {
+   "maxprob": 0.5459443701572636,
+   "entropy": 0.5476383429906668,
+   "gpc": 0.5155367136251693,
+   "combined": 0.5302146224185205,
+   "se_gpc": 0.5289190990090541,
+   "combined_gpc": 0.5280276528402466
+  },
+  "auroc_ci": {
+   "maxprob": [
+    0.5192968885669331,
+    0.5734525447874589
+   ],
+   "entropy": [
+    0.5208039190748311,
+    0.5742206012845215
+   ],
+   "gpc": [
+    0.48885759040508525,
+    0.5424007273085077
+   ],
+   "combined": [
+    0.5038541988302773,
+    0.5580778321603006
+   ],
+   "se_gpc": [
+    0.5025499960779432,
+    0.5567038210450896
+   ],
+   "combined_gpc": [
+    0.5025462733836684,
+    0.5555472556738715
+   ]
+  },
+  "vs_maxprob": {
+   "entropy": {
+    "diff": 0.0016939728334032234,
+    "ci": [
+     -0.009836229381494413,
+     0.012842962247162045
+    ],
+    "p": 0.772
+   },
+   "gpc": {
+    "diff": -0.030407656532094318,
+    "ci": [
+     -0.06754323334941395,
+     0.006974619705812092
+    ],
+    "p": 0.108
+   },
+   "combined": {
+    "diff": -0.01572974773874314,
+    "ci": [
+     -0.02501754684550104,
+     -0.006734194904385805
+    ],
+    "p": 0.0
+   },
+   "se_gpc": {
+    "diff": -0.01702527114820951,
+    "ci": [
+     -0.03386358460332002,
+     0.000863605411596788
+    ],
+    "p": 0.065
+   },
+   "combined_gpc": {
+    "diff": -0.01791671731701705,
+    "ci": [
+     -0.031486619544306566,
+     -0.004689516514466774
+    ],
+    "p": 0.013
+   }
+  },
+  "vs_entropy": {
+   "gpc": {
+    "diff": -0.03210162936549754,
+    "ci": [
+     -0.07133225832102659,
+     0.003253243995791174
+    ],
+    "p": 0.091
+   },
+   "se_gpc": {
+    "diff": -0.018719243981612732,
+    "ci": [
+     -0.033445399463472726,
+     -0.003880022902092155
+    ],
+    "p": 0.013
+   },
+   "combined_gpc": {
+    "diff": -0.019610690150420274,
+    "ci": [
+     -0.03444153367558223,
+     -0.005064115910208282
+    ],
+    "p": 0.008
+   }
+  },
+  "policy": {
+   "maxprob": {
+    "coverage": 0.0315,
+    "abstention": 0.9685,
+    "accuracy_all": 0.013,
+    "selective_accuracy": 0.4126984126984127,
+    "hallucination": 0.0185
+   },
+   "entropy": {
+    "coverage": 0.03,
+    "abstention": 0.97,
+    "accuracy_all": 0.0145,
+    "selective_accuracy": 0.48333333333333334,
+    "hallucination": 0.0155
+   },
+   "gpc": {
+    "coverage": 0.037,
+    "abstention": 0.963,
+    "accuracy_all": 0.017,
+    "selective_accuracy": 0.4594594594594595,
+    "hallucination": 0.02
+   },
+   "combined": {
+    "coverage": 0.03,
+    "abstention": 0.97,
+    "accuracy_all": 0.0125,
+    "selective_accuracy": 0.4166666666666667,
+    "hallucination": 0.0175
+   },
+   "se_gpc": {
+    "coverage": 0.0285,
+    "abstention": 0.9715,
+    "accuracy_all": 0.013,
+    "selective_accuracy": 0.45614035087719296,
+    "hallucination": 0.0155
+   },
+   "combined_gpc": {
+    "coverage": 0.026,
+    "abstention": 0.974,
+    "accuracy_all": 0.011,
+    "selective_accuracy": 0.4230769230769231,
+    "hallucination": 0.015
+   }
+  },
+  "mean_gpc": 0.34981499680874684
+ },
+ {
+  "model": "llama_3b",
+  "setup": "zero_shot",
+  "n": 2000,
+  "accuracy": 0.7,
+  "auroc": {
+   "maxprob": 0.8195869047619047,
+   "entropy": 0.8126607142857144,
+   "combined": 0.8171642857142858
+  },
+  "auroc_ci": {
+   "maxprob": [
+    0.8009225586800219,
+    0.8379743315674651
+   ],
+   "entropy": [
+    0.7937523815237942,
+    0.8320084468675796
+   ],
+   "combined": [
+    0.7979802490406007,
+    0.8359993597888103
+   ]
+  },
+  "vs_maxprob": {
+   "entropy": {
+    "diff": -0.006926190476190253,
+    "ci": [
+     -0.01093295332380543,
+     -0.002773995817689076
+    ],
+    "p": 0.0
+   },
+   "combined": {
+    "diff": -0.002422619047618868,
+    "ci": [
+     -0.0037098543001851947,
+     -0.0010276632957489959
+    ],
+    "p": 0.001
+   }
+  },
+  "vs_entropy": {},
+  "policy": {
+   "maxprob": {
+    "coverage": 0.7335,
+    "abstention": 0.26649999999999996,
+    "accuracy_all": 0.598,
+    "selective_accuracy": 0.8152692569870484,
+    "hallucination": 0.1355
+   },
+   "entropy": {
+    "coverage": 0.729,
+    "abstention": 0.271,
+    "accuracy_all": 0.5905,
+    "selective_accuracy": 0.8100137174211248,
+    "hallucination": 0.1385
+   },
+   "combined": {
+    "coverage": 0.727,
+    "abstention": 0.273,
+    "accuracy_all": 0.5925,
+    "selective_accuracy": 0.8149931224209078,
+    "hallucination": 0.1345
+   }
+  }
+ },
+ {
+  "model": "llama_3b",
+  "setup": "few_shot",
+  "n": 2000,
+  "accuracy": 0.7264999999999999,
+  "auroc": {
+   "maxprob": 0.813957379990463,
+   "entropy": 0.8089686471034523,
+   "combined": 0.807835015746278
+  },
+  "auroc_ci": {
+   "maxprob": [
+    0.7953551543487729,
+    0.8336655915772216
+   ],
+   "entropy": [
+    0.7904663440549976,
+    0.8289342551330211
+   ],
+   "combined": [
+    0.789146547130969,
+    0.8284326940201826
+   ]
+  },
+  "vs_maxprob": {
+   "entropy": {
+    "diff": -0.004988732887010738,
+    "ci": [
+     -0.008553817007119907,
+     -0.0012493904151074818
+    ],
+    "p": 0.014
+   },
+   "combined": {
+    "diff": -0.006122364244184997,
+    "ci": [
+     -0.009825630234247661,
+     -0.0024065283292589485
+    ],
+    "p": 0.002
+   }
+  },
+  "vs_entropy": {},
+  "policy": {
+   "maxprob": {
+    "coverage": 0.8285,
+    "abstention": 0.17149999999999999,
+    "accuracy_all": 0.6575,
+    "selective_accuracy": 0.7936028968014484,
+    "hallucination": 0.171
+   },
+   "entropy": {
+    "coverage": 0.8345,
+    "abstention": 0.16549999999999998,
+    "accuracy_all": 0.6585,
+    "selective_accuracy": 0.7890952666267226,
+    "hallucination": 0.176
+   },
+   "combined": {
+    "coverage": 0.8445,
+    "abstention": 0.15549999999999997,
+    "accuracy_all": 0.664,
+    "selective_accuracy": 0.7862640615748964,
+    "hallucination": 0.1805
+   }
+  }
+ },
+ {
+  "model": "llama_3b",
+  "setup": "rag",
+  "n": 2000,
+  "accuracy": 0.7395,
+  "auroc": {
+   "maxprob": 0.8082093648896451,
+   "entropy": 0.8066832001183558,
+   "combined": 0.8029949685877396
+  },
+  "auroc_ci": {
+   "maxprob": [
+    0.7876674416725453,
+    0.8274663747954295
+   ],
+   "entropy": [
+    0.7855370639824659,
+    0.8260106804003553
+   ],
+   "combined": [
+    0.7812762767248452,
+    0.8224170885669081
+   ]
+  },
+  "vs_maxprob": {
+   "entropy": {
+    "diff": -0.0015261647712893067,
+    "ci": [
+     -0.004855561364469374,
+     0.0019174537120888009
+    ],
+    "p": 0.397
+   },
+   "combined": {
+    "diff": -0.005214396301905566,
+    "ci": [
+     -0.01040753377141882,
+     0.00027143699673670615
+    ],
+    "p": 0.059
+   }
+  },
+  "vs_entropy": {},
+  "policy": {
+   "maxprob": {
+    "coverage": 0.829,
+    "abstention": 0.17100000000000004,
+    "accuracy_all": 0.667,
+    "selective_accuracy": 0.804583835946924,
+    "hallucination": 0.162
+   },
+   "entropy": {
+    "coverage": 0.815,
+    "abstention": 0.18500000000000005,
+    "accuracy_all": 0.658,
+    "selective_accuracy": 0.807361963190184,
+    "hallucination": 0.157
+   },
+   "combined": {
+    "coverage": 0.8155,
+    "abstention": 0.1845,
+    "accuracy_all": 0.6565,
+    "selective_accuracy": 0.8050275904353158,
+    "hallucination": 0.159
+   }
+  }
+ },
+ {
+  "model": "llama_3b",
+  "setup": "graphrag",
+  "n": 2000,
+  "accuracy": 0.718,
+  "auroc": {
+   "maxprob": 0.8087538770027065,
+   "entropy": 0.8067264762243428,
+   "gpc": 0.5389046109168494,
+   "combined": 0.8041459234674727,
+   "se_gpc": 0.8039199707619669,
+   "combined_gpc": 0.8036717932001818
+  },
+  "auroc_ci": {
+   "maxprob": [
+    0.7886162027226603,
+    0.8274714360149069
+   ],
+   "entropy": [
+    0.786900214500685,
+    0.8255586306272704
+   ],
+   "gpc": [
+    0.5119151701906667,
+    0.5658743256195391
+   ],
+   "combined": [
+    0.7837974591962457,
+    0.823267744560941
+   ],
+   "se_gpc": [
+    0.7835867869831595,
+    0.8230848141494922
+   ],
+   "combined_gpc": [
+    0.7831455667579104,
+    0.8228925843895747
+   ]
+  },
+  "vs_maxprob": {
+   "entropy": {
+    "diff": -0.0020274007783637193,
+    "ci": [
+     -0.005534272037260346,
+     0.001661624621592343
+    ],
+    "p": 0.305
+   },
+   "gpc": {
+    "diff": -0.26984926608585713,
+    "ci": [
+     -0.3012294597428266,
+     -0.23796590157626044
+    ],
+    "p": 0.0
+   },
+   "combined": {
+    "diff": -0.0046079535352338,
+    "ci": [
+     -0.008743380741416003,
+     7.805664687678256e-06
+    ],
+    "p": 0.051
+   },
+   "se_gpc": {
+    "diff": -0.004833906240739649,
+    "ci": [
+     -0.009033276054658007,
+     -0.0002815623788801043
+    ],
+    "p": 0.039
+   },
+   "combined_gpc": {
+    "diff": -0.005082083802524728,
+    "ci": [
+     -0.009343132413476365,
+     -0.0005030763661744014
+    ],
+    "p": 0.034
+   }
+  },
+  "vs_entropy": {
+   "gpc": {
+    "diff": -0.2678218653074934,
+    "ci": [
+     -0.29904854127724134,
+     -0.23492196948039734
+    ],
+    "p": 0.0
+   },
+   "se_gpc": {
+    "diff": -0.00280650546237593,
+    "ci": [
+     -0.005129898064154234,
+     -0.0005526697332894643
+    ],
+    "p": 0.009
+   },
+   "combined_gpc": {
+    "diff": -0.003054683024161009,
+    "ci": [
+     -0.005339086331976259,
+     -0.0008029522306589462
+    ],
+    "p": 0.006
+   }
+  },
+  "policy": {
+   "maxprob": {
+    "coverage": 0.76,
+    "abstention": 0.24,
+    "accuracy_all": 0.6185,
+    "selective_accuracy": 0.8138157894736842,
+    "hallucination": 0.1415
+   },
+   "entropy": {
+    "coverage": 0.738,
+    "abstention": 0.262,
+    "accuracy_all": 0.6115,
+    "selective_accuracy": 0.8285907859078591,
+    "hallucination": 0.1265
+   },
+   "gpc": {
+    "coverage": 1.0,
+    "abstention": 0.0,
+    "accuracy_all": 0.718,
+    "selective_accuracy": 0.718,
+    "hallucination": 0.282
+   },
+   "combined": {
+    "coverage": 0.7395,
+    "abstention": 0.26049999999999995,
+    "accuracy_all": 0.612,
+    "selective_accuracy": 0.8275862068965517,
+    "hallucination": 0.1275
+   },
+   "se_gpc": {
+    "coverage": 0.7455,
+    "abstention": 0.25449999999999995,
+    "accuracy_all": 0.6145,
+    "selective_accuracy": 0.824279007377599,
+    "hallucination": 0.131
+   },
+   "combined_gpc": {
+    "coverage": 0.741,
+    "abstention": 0.259,
+    "accuracy_all": 0.6125,
+    "selective_accuracy": 0.8265856950067476,
+    "hallucination": 0.1285
+   }
+  },
+  "mean_gpc": 0.34981499680874684
+ }
+]
