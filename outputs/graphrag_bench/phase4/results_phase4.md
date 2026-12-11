@@ -29,7 +29,7 @@
 
 ## Política τ (escolhido na calibração: abster quando errar é mais provável)
 
-| Modelo | Setup | Sinal | Cobertura | Accuracy nas respondidas | Accuracy (todas) | Alucinação | Abstenção |
+| Modelo | Setup | Sinal | Cobertura | Accuracy nas respondidas | Accuracy (todas) | Erro | Abstenção |
 |---|---|---|---|---|---|---|---|
 | Llama 3.2 3B | zero-shot | sem abstenção | 100.0% | 53.5% | 53.5% | 46.5% | 0.0% |
 | | | log-prob | 52.5% | 59.5% | 31.2% | 21.3% | 47.5% |
@@ -61,7 +61,7 @@
 
 ## Cobertura alvo 80% (limiar da calibração)
 
-| Modelo | Setup | Sinal | Cobertura | Accuracy nas respondidas | Accuracy (todas) | Alucinação | Abstenção |
+| Modelo | Setup | Sinal | Cobertura | Accuracy nas respondidas | Accuracy (todas) | Erro | Abstenção |
 |---|---|---|---|---|---|---|---|
 | Llama 3.2 3B | zero-shot | sem abstenção | 100.0% | 53.5% | 53.5% | 46.5% | 0.0% |
 | | | log-prob | 81.9% | 56.7% | 46.5% | 35.4% | 18.1% |
@@ -93,7 +93,7 @@
 
 ## Cobertura alvo 60% (limiar da calibração)
 
-| Modelo | Setup | Sinal | Cobertura | Accuracy nas respondidas | Accuracy (todas) | Alucinação | Abstenção |
+| Modelo | Setup | Sinal | Cobertura | Accuracy nas respondidas | Accuracy (todas) | Erro | Abstenção |
 |---|---|---|---|---|---|---|---|
 | Llama 3.2 3B | zero-shot | sem abstenção | 100.0% | 53.5% | 53.5% | 46.5% | 0.0% |
 | | | log-prob | 64.3% | 57.6% | 37.0% | 27.3% | 35.7% |

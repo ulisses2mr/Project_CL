@@ -281,7 +281,7 @@ def markdown(results: list[dict]) -> str:
                        ("at_80", "Cobertura alvo 80% (limiar da calibração)"),
                        ("at_60", "Cobertura alvo 60% (limiar da calibração)")]:
         L += ["", f"## {title}", "",
-              "| Modelo | Setup | Sinal | Cobertura | Accuracy nas respondidas | Accuracy (todas) | Alucinação | Abstenção |",
+              "| Modelo | Setup | Sinal | Cobertura | Accuracy nas respondidas | Accuracy (todas) | Erro | Abstenção |",
               "|---|---|---|---|---|---|---|---|"]
         for r in results:
             L.append(f"| {MODEL_NAMES[r['model']]} | {SETUP_NAMES[r['setup']]} | sem abstenção | "
